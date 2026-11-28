@@ -233,6 +233,8 @@
       if (!c.leaf || !ROOTS[L].test(c.root)) return;
       var cw = words(c.name), inter = target.filter(function (w) { return cw.indexOf(w) >= 0; }).length;
       var score = inter / Math.max(target.length, cw.length, 1);
+      // desempate: "Evolutions" le gana a "Prismatic Evolutions" para "XY - Evolutions" (la categoría no tiene palabras de más)
+      if (inter && inter === cw.length) score += 0.25;
       if (code && norm(c.name).split(" ").indexOf(norm(code)) >= 0) score += 0.5;
       if (score > bestScore) { bestScore = score; best = c.id; }
     });
