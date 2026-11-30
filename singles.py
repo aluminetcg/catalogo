@@ -102,6 +102,28 @@ def manual(carpeta="chino", key="cn", titulo="Base china"):
     return len(cards)
 
 
+def mtg_es():
+    """Nombres en español de Magic (MTGJSON AtomicCards, foreignData) para buscar en la carga rápida:
+    {"Lightning Bolt": "Rayo", ...}. Se baja una vez por semana (caché en data/tcgcsv/mtg_es.json)."""
+    f = HERE / "data" / "tcgcsv" / "mtg_es.json"
+    if not (f.exists() and time.time() - f.stat().st_mtime < 7 * 86400):
+        raw = gzip.decompress(requests.get("https://mtgjson.com/api/v5/AtomicCards.json.gz", timeout=600,
+                                           headers={"User-Agent": "AlumineTCG-catalogo/1.0"}).content)
+        es = {}
+        for name, faces in json.loads(raw)["data"].items():
+            for face in faces:
+                for fd in face.get("foreignData") or []:
+                    if fd.get("language") == "Spanish" and fd.get("name"):
+                        es[name] = fd["name"]
+                        if face.get("faceName") and fd.get("faceName"):
+                            es[face["faceName"]] = fd["faceName"]
+                        break
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(es, ensure_ascii=False, separators=(",", ":")))
+    (OUT / "mtg_es.json").write_text(f.read_text())
+    print(f"Magic en español: {len(json.loads(f.read_text()))} nombres")
+
+
 def ck_prices():
     """Precios de venta de Card Kingdom (Magic), del archivo diario de MTGJSON, por id de producto de TCGplayer:
     {productId: {"CK Normal": 0.35, "CK Foil": 1.2}}. Caché de un día en data/tcgcsv/ck.json."""
@@ -227,6 +249,10 @@ def main():
         print(f"Índice de carga rápida {key}: {len(cards)} cartas en {len(sets)} sets ({f.stat().st_size // 1024} KB)")
     meta["files"]["cn"] = manual()
     meta["files"]["mv"] = manual("marvel", "mv", "Base Marvel y DC")
+    try:
+        mtg_es()
+    except Exception as e:
+        print(f"AVISO: sin nombres de Magic en español ({e})")
     try:
         stock_index()
     except Exception as e:

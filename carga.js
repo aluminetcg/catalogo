@@ -162,6 +162,7 @@
     '.ph{width:100%;aspect-ratio:1;background:#f4f2ec;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:44px;color:#c9c3b3}' +
     '.nof{border:2px dashed #e3dfd3;border-radius:12px;padding:26px 14px;text-align:center;color:#6a7080;font-size:13px}' +
     '.lg{display:inline-block;font-size:10px;font-weight:800;background:#1d2330;color:#fff;border-radius:5px;padding:1px 5px;vertical-align:1px}' +
+    '.esn{display:block;color:#7a5a20;font-style:italic}' +
     '.stk{display:inline-block;margin-top:2px;font-size:11px;font-weight:700;background:#e3f4e6;color:#1d7a36;border-radius:6px;padding:2px 7px}.stk.cero{background:#f0f0f2;color:#8a8f9c}' +
     '.t b{font-size:13px;line-height:1.2}.t small{color:#6a7080;font-size:12px;line-height:1.25}' +
     '.msg{grid-column:1/-1;color:#6a7080;padding:30px;text-align:center}' +
@@ -207,6 +208,13 @@
     $("#res").innerHTML = '<div class="msg">Cargando la base de cartas\u2026</div>';
     var d = await fetch(PAGES + "data/singles/" + lang + ".json?t=" + Math.floor(Date.now() / 36e5)).then(function (r) { if (!r.ok && MAN[lang]) return { sets: [], cards: [] }; if (!r.ok) throw new Error("No encontr\u00e9 la base de cartas (" + r.status + ")"); return r.json(); });
     d.cards.forEach(function (c) { c.L = lang; c.n = nnum(c[2]); c.w = norm(cardName(c[1])); c.s = norm(d.sets[c[3]][0] + " " + (d.sets[c[3]][2] || "")); });   // incluye la sigla del set (cmm, mh3, sv3pt5...)
+    if (lang === "mtg") {      // nombres en español (MTGJSON): "rayo" encuentra Lightning Bolt
+      var ES = await fetch(PAGES + "data/singles/mtg_es.json?t=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.ok ? r.json() : {}; })["catch"](function () { return {}; });
+      d.cards.forEach(function (c) {
+        var en = mtgName(c[1]), es = ES[en] || (en.indexOf(" // ") > 0 ? en.split(" // ").map(function (x) { return ES[x] || x; }).join(" // ") : "");
+        if (es && es !== en) { c.es = es; c.w += " " + norm(es); }
+      });
+    }
     S.idx[lang] = d; return d;
   }
   function flatCats(list, path, out) {
@@ -219,6 +227,8 @@
   }
   function langs() { return S.lang === "all" ? ["en", "jp", "cn"] : S.lang === "cn" ? ["en", "cn"] : [S.lang]; }
   // Magic: "Nombre (Borderless)" de TCGplayer -> nombre y variante por separado
+  function lsGet(k, d) { try { var v = localStorage.getItem("alumine-carga-" + k); return v == null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem("alumine-carga-" + k, v); } catch (e) {} }
   function mtgName(n) { return cardName(n).replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim(); }
   function mtgVar(n) { return (cardName(n).match(/\(([^)]*)\)/g) || []).map(function (v) { return v.slice(1, -1); }).filter(function (v) { return !/^\d+[a-z]?$/i.test(v.trim()); }).join(" "); }   // "(0268)" es el n\u00famero, no una variante
   function searchLangs() { return S.lang === "all" ? ["en", "jp", "cn"] : [S.lang]; }
@@ -364,7 +374,7 @@
       var p = bestPrice(c[5]);
       return '<div class="t' + (S.sel === c ? " on" : "") + '" data-pid="' + esc(c[0]) + '" data-l="' + c.L + '">' + (MAN[c.L] ? (c[6] ? '<img loading="lazy" src="' + esc(c[6]) + '" alt="">' : '<div class="ph">' + (c.L === "cn" ? "\u4e2d" : "\u2605") + '</div>') : '<img loading="lazy" src="' + IMG(c[0], 200) + '" alt="">') +
         '<b>' + (L.length > 1 || MAN[c.L] ? '<span class="lg">' + (c.L === "jp" ? "JAP" : c.L === "cn" ? "CHI" : c.L === "mtg" ? "MTG" : c.L === "mv" ? "M/DC" : "ING") + "</span> " : "") + esc(cardName(c[1])) + '</b><small>' + esc(c[2]) + " \u00b7 " + esc(setName(setOf(c))) + "</small>" +
-        "<small>" + esc(c[4] || "") + (p ? " \u00b7 US$" + p[1] : "") + '</small><span class="stkbox">' + badge(c) + "</span></div>";
+        (c.es ? '<small class="esn">' + esc(c.es) + "</small>" : "") + "<small>" + esc(c[4] || "") + (p ? " \u00b7 US$" + p[1] : "") + '</small><span class="stkbox">' + badge(c) + "</span></div>";
     }).join("") + cnHtml : '<div class="msg">No encontr\u00e9 cartas con eso. Prob\u00e1 solo con el n\u00famero (143/128) o con otra parte del nombre.</div>';
   }
   function bestPrice(prices, prefer) {
@@ -382,7 +392,8 @@
     var set = cat ? cat.name : c.L === "cn" ? "" : setName(setOf(c));
     if (c.L === "mtg") {     // como ya est\u00e1n en la tienda: "Saruman of Many Colors #35 Borderless Foil The Hobbit"
       var foil = ($("#pk") && /foil/i.test($("#pk").value)) || ($("#fx") && $("#fx").checked) ? "Foil" : "";
-      return [mtgName(c[1]), "#" + c[2], mtgVar(c[1]), foil, set].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);
+      var es = c.es && (!$("#tes") ? lsGet("tes", "1") === "1" : $("#tes").checked) ? c.es + " / " : "";     // "Rayo / Lightning Bolt #141 ..."
+      return [es + mtgName(c[1]), "#" + c[2], mtgVar(c[1]), foil, set].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);
     }
     var pk = $("#pk") ? $("#pk").value : "";
     var holo = /^holo ?foil$/i.test(pk) && !/holo/i.test(c[4] || "") ? "HOLO" : /^reverse holo ?foil$/i.test(pk) && !/reverse/i.test(c[4] || "") ? "Reverse Holo" : "";    // "Klinklang 067/086 HOLO SV11W White Flare"
@@ -439,9 +450,10 @@
       '<div class="foto"><label class="sec">Usar foto propia<input id="own" type="file" accept="image/*" multiple hidden></label>' +
       '<button class="sec" id="rmown" hidden>Volver a la de stock</button><span id="fotoinfo">o peg\u00e1 (Ctrl+V) / arrastr\u00e1 una imagen ac\u00e1</span></div>' +
       '<div class="xs"><div id="xs"></div><label class="sec mas">+ M\u00e1s fotos<input id="xf" type="file" accept="image/*" multiple hidden></label></div>' +
+      (c.L === "mtg" && c.es ? '<label style="flex-direction:row;align-items:center;gap:6px"><input id="tes" type="checkbox"' + (lsGet("tes", "1") === "1" ? " checked" : "") + ' style="width:auto"> Nombre en espa\u00f1ol en el t\u00edtulo (' + esc(c.es) + ' / \u2026)</label>' : "") +
       (c.L === "mtg" ? '<label style="flex-direction:row;align-items:center;gap:6px"><input id="fx" type="checkbox" style="width:auto"> Efecto foil en la foto de stock</label>' +
         '<label id="eslb" style="flex-direction:row;align-items:center;gap:6px" hidden><input id="es" type="checkbox" style="width:auto"> Usar la foto de la carta en espa\u00f1ol (Scryfall, sin efecto foil)</label>' : "") +
-      '<div><b>' + esc(cardName(c[1])) + "</b> \u00b7 " + esc(c[2]) + '<br><small class="hint">' + esc(setFull) + " \u00b7 " + esc(c[4] || "sin rareza") + "</small></div>" +
+      '<div><b>' + esc(cardName(c[1])) + "</b> \u00b7 " + esc(c[2]) + (c.es ? '<br><span class="hint">ES: ' + esc(c.es) + "</span>" : "") + '<br><small class="hint">' + esc(setFull) + " \u00b7 " + esc(c[4] || "sin rareza") + "</small></div>" +
       '<label>T\u00edtulo del producto<input id="ti" maxlength="80"></label>' +
       '<label>Categor\u00eda<select id="ca">' + catOptions(cat, c.L) + "</select></label>" +
       '<div class="row"><label>' + (c.L === "mtg" ? "Precio de referencia" : "Precio TCGplayer") + '<select id="pk">' + (keys.length ? keys.map(function (k) { return '<option value="' + esc(k) + '"' + (bp && bp[0] === k ? " selected" : "") + ">" + esc(c.L === "mtg" ? (/^CK /.test(k) ? "Card Kingdom " + k.slice(3) : "TCGplayer " + k) : k) + " \u00b7 US$" + c[5][k] + "</option>"; }).join("") : '<option value="">Sin precio</option>') + "</select></label>" +
@@ -453,6 +465,7 @@
     var setPrice = function () { var k = $("#pk").value; $("#pr").value = k ? sugerido(c[5][k], minimo(c, k)) || "" : ""; $("#ti").value = titleFor(c, $("#ca").value); if (c.L === "mtg") { $("#fx").checked = /foil/i.test(k) && !$("#es").checked; foilPreview(c); } };
     setPrice();
     $("#pk").onchange = setPrice;
+    if ($("#tes")) $("#tes").onchange = function () { lsSet("tes", this.checked ? "1" : "0"); $("#ti").value = titleFor(c, $("#ca").value); };
     if ($("#fx")) $("#fx").onchange = function () {     // tildar foil = pasar a la versi\u00f3n foil (precio y t\u00edtulo); destildar = volver a la normal
       var on = this.checked, ks = Object.keys(c[5] || {});
       var k = on ? (c[5]["CK Foil"] ? "CK Foil" : ks.filter(function (k) { return /foil/i.test(k); })[0]) : (c[5]["CK Normal"] ? "CK Normal" : c[5].Normal ? "Normal" : ks.filter(function (k) { return !/foil/i.test(k); })[0]);
