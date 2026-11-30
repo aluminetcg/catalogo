@@ -392,7 +392,7 @@
     var set = cat ? cat.name : c.L === "cn" ? "" : setName(setOf(c));
     if (c.L === "mtg") {     // como ya est\u00e1n en la tienda: "Saruman of Many Colors #35 Borderless Foil The Hobbit"
       var foil = ($("#pk") && /foil/i.test($("#pk").value)) || ($("#fx") && $("#fx").checked) ? "Foil" : "";
-      var es = c.es && (!$("#tes") ? lsGet("tes", "1") === "1" : $("#tes").checked) ? c.es + " / " : "";     // "Rayo / Lightning Bolt #141 ..."
+      var es = c.es && $("#es") && $("#es").checked ? c.es + " / " : "";     // carta en español: "Rayo / Lightning Bolt #141 ..."
       return [es + mtgName(c[1]), "#" + c[2], mtgVar(c[1]), foil, set].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);
     }
     var pk = $("#pk") ? $("#pk").value : "";
@@ -450,9 +450,8 @@
       '<div class="foto"><label class="sec">Usar foto propia<input id="own" type="file" accept="image/*" multiple hidden></label>' +
       '<button class="sec" id="rmown" hidden>Volver a la de stock</button><span id="fotoinfo">o peg\u00e1 (Ctrl+V) / arrastr\u00e1 una imagen ac\u00e1</span></div>' +
       '<div class="xs"><div id="xs"></div><label class="sec mas">+ M\u00e1s fotos<input id="xf" type="file" accept="image/*" multiple hidden></label></div>' +
-      (c.L === "mtg" && c.es ? '<label style="flex-direction:row;align-items:center;gap:6px"><input id="tes" type="checkbox"' + (lsGet("tes", "1") === "1" ? " checked" : "") + ' style="width:auto"> Nombre en espa\u00f1ol en el t\u00edtulo (' + esc(c.es) + ' / \u2026)</label>' : "") +
       (c.L === "mtg" ? '<label style="flex-direction:row;align-items:center;gap:6px"><input id="fx" type="checkbox" style="width:auto"> Efecto foil en la foto de stock</label>' +
-        '<label id="eslb" style="flex-direction:row;align-items:center;gap:6px" hidden><input id="es" type="checkbox" style="width:auto"> Usar la foto de la carta en espa\u00f1ol (Scryfall, sin efecto foil)</label>' : "") +
+        '<label id="eslb" style="flex-direction:row;align-items:center;gap:6px" hidden><input id="es" type="checkbox" style="width:auto"> Carta en espa\u00f1ol: foto' + (c.es ? ' y nombre en el t\u00edtulo (' + esc(c.es) + ' / \u2026)' : "") + ' (Scryfall, sin efecto foil)</label>' : "") +
       '<div><b>' + esc(cardName(c[1])) + "</b> \u00b7 " + esc(c[2]) + (c.es ? '<br><span class="hint">ES: ' + esc(c.es) + "</span>" : "") + '<br><small class="hint">' + esc(setFull) + " \u00b7 " + esc(c[4] || "sin rareza") + "</small></div>" +
       '<label>T\u00edtulo del producto<input id="ti" maxlength="80"></label>' +
       '<label>Categor\u00eda<select id="ca">' + catOptions(cat, c.L) + "</select></label>" +
@@ -465,7 +464,6 @@
     var setPrice = function () { var k = $("#pk").value; $("#pr").value = k ? sugerido(c[5][k], minimo(c, k)) || "" : ""; $("#ti").value = titleFor(c, $("#ca").value); if (c.L === "mtg") { $("#fx").checked = /foil/i.test(k) && !$("#es").checked; foilPreview(c); } };
     setPrice();
     $("#pk").onchange = setPrice;
-    if ($("#tes")) $("#tes").onchange = function () { lsSet("tes", this.checked ? "1" : "0"); $("#ti").value = titleFor(c, $("#ca").value); };
     if ($("#fx")) $("#fx").onchange = function () {     // tildar foil = pasar a la versi\u00f3n foil (precio y t\u00edtulo); destildar = volver a la normal
       var on = this.checked, ks = Object.keys(c[5] || {});
       var k = on ? (c[5]["CK Foil"] ? "CK Foil" : ks.filter(function (k) { return /foil/i.test(k); })[0]) : (c[5]["CK Normal"] ? "CK Normal" : c[5].Normal ? "Normal" : ks.filter(function (k) { return !/foil/i.test(k); })[0]);
@@ -475,7 +473,7 @@
       if (on && !k) say("hint", "TCGplayer no tiene precio foil de esta carta: le puse Foil al t\u00edtulo, pero revis\u00e1 el precio.");
     };
     if ($("#es")) {
-      $("#es").onchange = function () { $("#fx").disabled = this.checked; if (this.checked) $("#fx").checked = false; foilPreview(c); };
+      $("#es").onchange = function () { $("#fx").disabled = this.checked; if (this.checked) $("#fx").checked = false; foilPreview(c); $("#ti").value = titleFor(c, $("#ca").value); };
       scryfallEs(c).then(function (u) { if (u && S.sel === c && $("#eslb")) $("#eslb").hidden = false; });
     }
     $("#ca").onchange = function () { $("#ti").value = titleFor(c, $("#ca").value); };
