@@ -196,7 +196,7 @@
     var stock = out ? '<span class="stock out">Sin stock</span>' : '<span class="stock">' + (c.stock >= 9999 ? "Disponible" : c.stock === 1 ? "Última unidad" : c.stock + " en stock") + "</span>";
     var badges = [c.rarity, c.finish, c.ptype, c.lang].filter(Boolean).map(function (b) { return '<span class="badge">' + esc(b) + "</span>"; }).join("");
     var max = c.stock >= 9999 ? 99 : c.stock;
-    return '<div class="card' + (out ? " out" : "") + '">' +
+    return '<div class="card' + (out ? " out" : "") + '" data-id="' + c.id + '">' +
       '<a class="imgw" href="' + esc(path) + '">' + stock + (c.img ? '<img loading="lazy" decoding="async" src="' + esc(c.img) + '" alt="' + esc(c.title) + '">' : "") + "</a>" +
       '<div class="body"><a class="name" href="' + esc(path) + '">' + esc(c.card) + "</a>" +
       '<div class="meta">' + esc(c.set) + (c.number ? " · " + esc(c.number) : "") + (c.year ? " · " + esc(c.year) : "") + "</div>" +
@@ -206,11 +206,60 @@
         '<input type="number" min="1" max="' + max + '" value="1" aria-label="Cantidad"><button type="button" data-add="' + c.id + '">Agregar al carrito</button>') +
       "</div></div></div>";
   }
+  // ---- stock en vivo: el catálogo se actualiza cada 6 h; para lo que está en pantalla se le pregunta a la tienda
+  // (la página de su categoría, 12 productos, la misma consulta que usa el sitio). Uno por vez, sin trabar nada.
+  var LIVE = {}, PAGS = {}, colaV = [], corriendo = false, liveOff = false, liveStats = { n: 0, kb: 0, ms: 0, cambios: 0 };
+  function vivo(cards) {
+    if (liveOff) return;
+    var ahora = Date.now();
+    cards.forEach(function (c) { if (c.q && !(LIVE[c.id] > ahora - 180000)) { LIVE[c.id] = ahora; colaV.push({ c: c, intento: 0 }); } });
+    if (!corriendo) siguienteV();
+  }
+  function siguienteV() {
+    var it = colaV.shift();
+    if (!it || liveOff) { corriendo = false; return; }
+    corriendo = true;
+    var q = it.c.q.split(":"), cat = q[0], pag = +q[1] + it.intento, key = cat + ":" + pag;
+    var pedido = PAGS[key] && PAGS[key].t > Date.now() - 180000 ? Promise.resolve(PAGS[key].m) : (function () {
+      var t0 = performance.now();
+      return fetch("/v4/product/category?filter_page=" + pag + "&filter_order=0&filter_categories%5B%5D=" + cat,
+        { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" } })
+        .then(function (r) {
+          if (r.status === 403 || r.status === 429) { liveOff = true; throw new Error("frenado"); }
+          return r.text();
+        }).then(function (txt) {
+          liveStats.n++; liveStats.kb += txt.length / 1024; liveStats.ms += performance.now() - t0;
+          var m = {};
+          (JSON.parse(txt).data || []).forEach(function (p) {
+            var n = 0; (p.stock || []).forEach(function (s) { n += s.s_ilimitado ? 9999 : +s.s_cantidad || 0; });
+            m[p.idProductos] = n;
+          });
+          PAGS[key] = { t: Date.now(), m: m };
+          return m;
+        });
+    })();
+    pedido.then(function (m) {
+      var c = it.c;
+      if (c.id in m) {
+        if (m[c.id] !== c.stock) { c.stock = m[c.id]; repintar(c); liveStats.cambios++; }
+      } else if (it.intento < 2 && Object.keys(m).length) colaV.unshift({ c: c, intento: it.intento + 1 });   // se corrió de página por lo que subiste después
+      // borrado o no encontrado: se queda con el dato del catálogo
+    })["catch"](function () {}).then(function () {
+      window.ALUMINE_STOCK_VIVO = liveStats;
+      var nx = colaV[0], nq = nx && nx.c.q.split(":"), nk = nx ? nq[0] + ":" + (+nq[1] + nx.intento) : "";
+      setTimeout(siguienteV, PAGS[nk] ? 0 : 250);       // si la página ya está bajada no hace falta esperar
+    });
+  }
+  function repintar(c) {
+    var el = $("#grid").querySelector('.card[data-id="' + c.id + '"]');
+    if (el) el.outerHTML = cardHTML(c);
+  }
   function more() {
     if (shown >= view.length) return;
     var next = view.slice(shown, shown + PAGE);
     $("#grid").insertAdjacentHTML("beforeend", next.map(cardHTML).join(""));
     shown += next.length;
+    vivo(next);
   }
 
   // --------------------------------------------------------------- filtros

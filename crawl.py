@@ -609,6 +609,7 @@ def recientes(n):
                 print(f"AVISO: no conozco la categoría de '{p['p_nombre']}', lo salteo")
                 continue
             rec = build_record(p, cat, db)
+            rec["q"] = rows[pos[pid]].get("q") if pid in pos and rows[pos[pid]].get("q") else f"{cat['id']}:0"     # lo nuevo va primero en su categoría
             if pid in pos:
                 rows[pos[pid]] = rec
                 cambiados += 1
@@ -685,11 +686,13 @@ def rebuild(cats, force=False):
         cat = cats.get(int(f.stem))
         if not cat:
             continue
-        for p in json.loads(f.read_text()):
+        for i, p in enumerate(json.loads(f.read_text())):
             if p["idProductos"] in seen or p.get("p_desactivado"):
                 continue
             seen.add(p["idProductos"])
-            rows.append(build_record(p, cat, db))
+            rec = build_record(p, cat, db)
+            rec["q"] = f"{cat['id']}:{i // 12}"      # categoría y página donde está: el buscador consulta ahí el stock en vivo
+            rows.append(rec)
     tcg_rarities(rows)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     # Red de seguridad: si la tienda falló a mitad de camino y vino mucho menos que antes,
