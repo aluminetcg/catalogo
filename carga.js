@@ -439,6 +439,21 @@
     try {
       var d = await metron("issue/?" + q + (year ? "&cover_year=" + year : ""));
       if (year && !(d.results || []).length) d = await metron("issue/?" + q + "&series_year_began=" + year);    // o es el a\u00f1o en que empez\u00f3 la serie
+      if (!(d.results || []).length) {     // "x-men the manga" no encuentra "X-Men: The Manga": buscar la serie por su palabra m\u00e1s rara y comparar palabra por palabra
+        var pal = norm(serie).split(" ").filter(function (w) { return w && ["the", "of", "and", "a", "an", "vol", "volume"].indexOf(w) < 0; });
+        var clave = pal.slice().sort(function (a, b) { return b.length - a.length; })[0];
+        if (clave) {
+          var ss = await metron("series/?name=" + encodeURIComponent(clave));
+          var junta = function (t) { return norm(t).replace(/ /g, ""); };
+          var cand = (ss.results || []).filter(function (x) { var t = junta(x.series || x.name || x.display_name || ""); return pal.every(function (w) { return t.indexOf(w.replace(/ /g, "")) >= 0; }); }).slice(0, 4);
+          var todos = [];
+          for (var ci = 0; ci < cand.length; ci++) {
+            var di = await metron("issue/?series_id=" + cand[ci].id + (num ? "&number=" + encodeURIComponent(num) : "") + (year ? "&cover_year=" + year : ""));
+            todos = todos.concat(di.results || []);
+          }
+          d = { results: todos, count: todos.length };
+        }
+      }
       if (seq !== comSeq) return;
       var rs = (d.results || []).slice(0, 60);
       S.comRes = rs.map(function (r) {
