@@ -388,7 +388,11 @@
   // ------------------------------------------------------------------ c\u00f3mics (Metron, a trav\u00e9s de tu puente de Cloudflare)
   // Metron da la ficha (serie, n\u00famero, fecha, editorial, variantes). La tapa es solo de referencia: no se sube a la tienda.
   var comT, comSeq = 0;
-  function comCfg() { return { u: String(lsGet("comic-url", "") || "").trim().replace(/\/+$/, ""), k: String(lsGet("comic-clave", "") || "") }; }
+  function comCfg() {
+    var u = String(lsGet("comic-url", "") || "").trim().replace(/\/+$/, "");
+    if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;          // si se peg\u00f3 sin https://, no tiene que ir contra el propio panel
+    return { u: u, k: String(lsGet("comic-clave", "") || "").trim() };
+  }
   function comicSetup(msg) {
     var c = comCfg();
     $("#res").innerHTML = '<div class="msg" style="text-align:left;max-width:520px;margin:0 auto">' + (msg ? '<div class="err">' + esc(msg) + "</div><br>" : "") +
@@ -405,7 +409,9 @@
       if (r.status === 401) { var e = new Error("El puente no acept\u00f3 la clave, o los datos de tu cuenta de Metron en Cloudflare no son correctos."); e.cfg = 1; throw e; }
       if (r.status === 429) throw new Error("Metron pide esperar un poco (acepta 20 b\u00fasquedas por minuto). Prob\u00e1 de nuevo en unos segundos.");
       if (!r.ok) throw new Error("Metron respondi\u00f3 " + r.status);
-      return r.json();
+      return r.text().then(function (t) {
+        try { return JSON.parse(t); } catch (e) { var er = new Error("La direcci\u00f3n no responde como el puente (\u00bfest\u00e1 bien copiada?)."); er.cfg = 1; throw er; }
+      });
     }, function () { var e = new Error("No pude conectar con el puente. Revis\u00e1 la direcci\u00f3n."); e.cfg = 1; throw e; });
   }
   function searchComic() {
