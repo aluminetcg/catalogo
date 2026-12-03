@@ -243,12 +243,25 @@
       if (c.id in m) {
         if (m[c.id] !== c.stock) { c.stock = m[c.id]; repintar(c); liveStats.cambios++; }
       } else if (it.intento < 2 && Object.keys(m).length) colaV.unshift({ c: c, intento: it.intento + 1 });   // se corrió de página por lo que subiste después
-      // borrado o no encontrado: se queda con el dato del catálogo
+      else if (Object.keys(m).length) return borrado(c);
     })["catch"](function () {}).then(function () {
       window.ALUMINE_STOCK_VIVO = liveStats;
       var nx = colaV[0], nq = nx && nx.c.q.split(":"), nk = nx ? nq[0] + ":" + (+nq[1] + nx.intento) : "";
       setTimeout(siguienteV, PAGS[nk] ? 0 : 250);       // si la página ya está bajada no hace falta esperar
     });
+  }
+  // no apareció en su página ni en las dos siguientes: se pregunta al buscador de la tienda si el producto sigue existiendo
+  // (si lo borraste o lo volviste a publicar, ese número de producto ya no está y se muestra sin stock)
+  function borrado(c) {
+    return fetch("/v4/search-product?query=" + encodeURIComponent(c.card || c.title),
+      { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.suggestions || j.suggestions.length >= 25) return;   // devuelve hasta 25: si llenó el tope no se puede saber
+        liveStats.n++;
+        var sigue = j.suggestions.some(function (s) { return s.data && s.data.idProductos === c.id; });
+        if (!sigue && c.stock !== 0) { c.stock = 0; repintar(c); liveStats.cambios++; }
+      });
   }
   function repintar(c) {
     var el = $("#grid").querySelector('.card[data-id="' + c.id + '"]');
