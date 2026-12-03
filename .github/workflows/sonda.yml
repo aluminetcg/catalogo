@@ -1,0 +1,12 @@
+name: sonda (temporal)
+on: workflow_dispatch
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "== OPTIONS"; curl -s -i -X OPTIONS "https://metron.cloud/api/issue/?series_name=amazing+spider-man&number=300" -H "Origin: https://panel.empretienda.com" -H "Access-Control-Request-Method: GET" -H "Access-Control-Request-Headers: authorization" | head -30
+          echo "== GET"; curl -s -i "https://metron.cloud/api/issue/?series_name=amazing+spider-man&number=300" -H "Origin: https://panel.empretienda.com" | head -30
+          echo "== schema"; curl -s "https://metron.cloud/api/schema/" -H "Accept: application/json" -o schema.txt; wc -c schema.txt; grep -o '"/api/[a-z_/{}]*"' schema.txt | sort -u | head -40
+          grep -n -A40 'IssueList:' schema.txt | head -60 || true
+          grep -n -A60 'IssueRead:' schema.txt | head -80 || true
