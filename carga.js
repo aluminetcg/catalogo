@@ -440,6 +440,7 @@
     });
     for (var i = serie.length - 1; i > 0; i--) if (esNum(serie[i])) { num = serie.splice(i, 1)[0]; break; }
     serie = serie.join(" ");
+    S.comQ = { serie: serie.replace(/\b[a-z]/g, function (m) { return m.toUpperCase(); }), num: num, year: year };
     if (!serie) { $("#res").innerHTML = '<div class="msg">Falta el nombre de la serie.</div>'; return; }
     $("#res").innerHTML = '<div class="msg">Buscando en Metron\u2026</div>';
     var q = "series_name=" + encodeURIComponent(serie) + (num ? "&number=" + encodeURIComponent(num) : "");
@@ -458,8 +459,8 @@
             if (seq !== comSeq) return;
             S.comSer = (ss.results || []).slice(0, 40); S.comNum = num;
             $("#res").innerHTML = S.comSer.length ? '<div class="msg" style="padding:8px 0 0;text-align:left">No hay una serie que coincida exacto. Series de Metron con \u201c' + esc(clave) + '\u201d (toc\u00e1 la que es):</div>' +
-              S.comSer.map(function (x, i) { return '<div class="t" data-l="cser" data-i="' + i + '"><div class="ph">\u2605</div><b>' + esc(snom(x)) + "</b><small>" + esc([x.year_began, x.issue_count && x.issue_count + " n\u00fameros"].filter(Boolean).join(" \u00b7 ")) + "</small></div>"; }).join("")
-              : '<div class="msg">Metron no tiene ninguna serie con \u201c' + esc(clave) + '\u201d en el nombre: puede que esa serie no est\u00e9 cargada en Metron. Fijate en metron.cloud; si no est\u00e1, se carga a mano eligiendo otra serie y cambiando el nombre.</div>';
+              S.comSer.map(function (x, i) { return '<div class="t" data-l="cser" data-i="' + i + '"><div class="ph">\u2605</div><b>' + esc(snom(x)) + "</b><small>" + esc([x.year_began, x.issue_count && x.issue_count + " n\u00fameros"].filter(Boolean).join(" \u00b7 ")) + "</small></div>"; }).join("") + manualTile()
+              : '<div class="msg">Metron no tiene ninguna serie con \u201c' + esc(clave) + '\u201d en el nombre: puede que esa serie no est\u00e9 cargada en Metron.</div>' + manualTile();
             return;
           }
           var todos = [];
@@ -491,7 +492,11 @@
         "<b>" + esc(c.issue || c[1] + " #" + c[2]) + "</b><small>" + esc(c.fecha ? "Tapa " + c.fecha.slice(0, 7) : "") + (c.began ? " \u00b7 serie de " + c.began : "") + "</small></div>";
     }).join("") + '<div class="msg" style="padding:8px">' + (d.count > rs.length ? "Hay " + d.count + " resultados: sum\u00e1 el n\u00famero o el a\u00f1o para achicar. " : "") +
       '<small>Datos de <a href="https://metron.cloud" target="_blank" rel="noopener">Metron</a> (CC BY-SA 4.0)</small></div>'
-      : '<div class="msg">No encontr\u00e9 nada en Metron con eso. Prob\u00e1 con el nombre de la serie tal cual (amazing spider-man) y el n\u00famero, sin el a\u00f1o.</div>';
+      : '<div class="msg">No encontr\u00e9 nada en Metron con eso. Prob\u00e1 con el nombre de la serie tal cual (amazing spider-man) y el n\u00famero, sin el a\u00f1o.</div>' + manualTile();
+  }
+  function manualTile() {      // no est\u00e1 en Metron: cargarlo igual con lo que escribiste
+    var q = S.comQ; if (!q || !q.serie) return "";
+    return '<div class="t" data-l="cman"><div class="ph">\u270e</div><b>Cargar a mano: ' + esc(q.serie + (q.num ? " #" + q.num : "")) + "</b><small>sin ficha de Metron</small></div>";
   }
   function pcLink(c) { return "https://www.pricecharting.com/search-products?type=prices&q=" + encodeURIComponent((c[1] + " " + c[2]).trim()); }
   async function pintarComic(c) {
@@ -617,7 +622,8 @@
     pintarExtras();
     $("#rmown").onclick = function () { setOwn(null); };
     if (L === "cn") pintarRefs(c);
-    if (L === "comic") pintarComic(c);
+    if (L === "comic" && c.mid) pintarComic(c);
+    else if (L === "comic") $("#refs").innerHTML = '<div class="hint">Cargado a mano: no est\u00e1 en Metron, revis\u00e1 serie, n\u00famero y t\u00edtulo.</div>';
     renderLog();
     existentes(c);
   }
@@ -903,6 +909,7 @@
   });
   $("#res").addEventListener("click", function (e) {
     var t = e.target.closest(".t"); if (!t) return;
+    if (t.dataset.l === "cman") { var mq = S.comQ, mc = ["mtman", mq.serie, mq.num, 0, "", {}]; mc.L = "comic"; mc.year = mq.year; showDetail(mc); return; }
     if (t.dataset.l === "cser") { var se = (S.comSer || [])[+t.dataset.i]; if (se) buscarComic("", se.id); return; }
     if (t.dataset.l === "comic") { if ((S.comRes || [])[+t.dataset.i]) showDetail(S.comRes[+t.dataset.i]); return; }
     if (t.dataset.l === "cn" && t.dataset.i !== undefined) { if (S.cnRes[+t.dataset.i]) showDetail(S.cnRes[+t.dataset.i]); return; }
