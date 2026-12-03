@@ -479,8 +479,12 @@
       $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>";
     }
   }
-  function pintarComics(d, serie) {
-    var rs = (d.results || []).slice(0, 60);
+  // Metron devuelve de a 100 por p\u00e1gina; se muestran de a 60 y "Ver m\u00e1s" trae lo que sigue
+  function pintarComics(d, serie, mas) {
+    if (!mas) { S.comAll = []; S.comShow = 60; S.comSerie = serie; }
+    S.comAll = S.comAll.concat(d.results || []); S.comNext = d.next || ""; S.comCount = d.count || S.comAll.length;
+    var rs = S.comAll.slice(0, S.comShow);
+    serie = S.comSerie;
     S.comRes = rs.map(function (r) {
       var sr = r.series || {}, c = ["mt" + r.id, sr.name || serie, String(r.number || ""), 0, "", {}];
       c.L = "comic"; c.mid = r.id; c.ref = r.image || ""; c.issue = r.issue || ""; c.fecha = r.cover_date || ""; c.year = String(r.cover_date || "").slice(0, 4); c.began = sr.year_began || "";
@@ -490,10 +494,25 @@
       return '<div class="t' + (S.sel && S.sel.mid === c.mid ? " on" : "") + '" data-l="comic" data-i="' + i + '">' +
         (c.ref ? '<div class="refw"><img loading="lazy" src="' + esc(c.ref) + '" alt="" style="opacity:.9;filter:none"></div>' : '<div class="ph">\u2605</div>') +
         "<b>" + esc(c.issue || c[1] + " #" + c[2]) + "</b><small>" + esc(c.fecha ? "Tapa " + c.fecha.slice(0, 7) : "") + (c.began ? " \u00b7 serie de " + c.began : "") + "</small></div>";
-    }).join("") + '<div class="msg" style="padding:8px">' + (d.count > rs.length ? "Hay " + d.count + " resultados: sum\u00e1 el n\u00famero o el a\u00f1o para achicar. " : "") +
+    }).join("") + '<div class="msg" style="padding:8px">' + (S.comCount > rs.length ? 'Mostrando ' + rs.length + " de " + S.comCount + '. <button class="sec" id="cmas">Ver m\u00e1s</button> o sum\u00e1 el n\u00famero o el a\u00f1o para achicar. ' : "") +
       '<small>Datos de <a href="https://metron.cloud" target="_blank" rel="noopener">Metron</a> (CC BY-SA 4.0)</small></div>'
       : '<div class="msg">No encontr\u00e9 nada en Metron con eso. Prob\u00e1 con el nombre de la serie tal cual (amazing spider-man) y el n\u00famero, sin el a\u00f1o.</div>' + manualTile();
+    if ($("#cmas")) $("#cmas").onclick = comicsMas;
   }
+  async function comicsMas() {
+    var b = $("#cmas"); if (b) { b.disabled = true; b.textContent = "Cargando\u2026"; }
+    S.comShow += 60;
+    var sq = comSeq;
+    try {
+      if (S.comAll.length < S.comShow && S.comNext) {
+        var d = await metron(S.comNext.replace(/^.*?\/api\//, ""));
+        if (sq !== comSeq) return;
+        return pintarComics(d, "", true);
+      }
+      pintarComics({ results: [], next: S.comNext, count: S.comCount }, "", true);
+    } catch (e) { if (b) { b.disabled = false; b.textContent = "Ver m\u00e1s"; } alert0(e.message); }
+  }
+  function alert0(m) { var r = $("#res"); if (r) r.insertAdjacentHTML("beforeend", '<div class="msg err">' + esc(m) + "</div>"); }
   function manualTile() {      // no est\u00e1 en Metron: cargarlo igual con lo que escribiste
     var q = S.comQ; if (!q || !q.serie) return "";
     return '<div class="t" data-l="cman"><div class="ph">\u270e</div><b>Cargar a mano: ' + esc(q.serie + (q.num ? " #" + q.num : "")) + "</b><small>sin ficha de Metron</small></div>";
