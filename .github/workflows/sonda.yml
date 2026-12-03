@@ -1,0 +1,14 @@
+name: sonda (temporal)
+on: workflow_dispatch
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          U="https://aluminetcg.com.ar/pokemon-cartas-ingles/2023/sun-seed-027034-pokemon-tcg-classic-venusaur"
+          curl -s -A "Mozilla/5.0" "$U" -o p.html; ls -la p.html
+          grep -o 's_cantidad[^,]\{0,40\}' p.html | head; grep -o '"stock"[^]]\{0,200\}' p.html | head -3
+          grep -o '/v4/[a-zA-Z/_-]*' p.html | sort | uniq -c | head -40
+          for u in "/v4/product/26193054" "/v4/product?id=26193054" "/v4/product/detail?idProductos=26193054" "/v4/product/search?q=venusaur&filter_page=0" "/v4/product/search?filter_search=venusaur&filter_page=0"; do
+            echo "== $u"; curl -s -A "Mozilla/5.0" "https://aluminetcg.com.ar$u" | head -c 300; echo; sleep 2; done
+          curl -s -A "Mozilla/5.0" https://aluminetcg.com.ar/ -o h.html; grep -o '[a-zA-Z0-9_./-]*\.js' h.html | sort -u | head -20
