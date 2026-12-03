@@ -159,6 +159,8 @@
     '.t{background:#fff;border:2px solid transparent;border-radius:12px;padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:4px;box-shadow:0 1px 3px rgba(0,0,0,.08)}' +
     '.t:hover{border-color:#fb923c}.t.on{border-color:#c2410c}' +
     '.t img{width:100%;aspect-ratio:1;object-fit:contain;background:#f4f2ec;border-radius:8px}' +
+    '.refw{position:relative}.refw img{opacity:.5;filter:grayscale(.3)}.refw span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#1d2330cc;color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;white-space:nowrap}' +
+    '.refs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.refs img{width:84px;border-radius:6px;cursor:zoom-in;opacity:.85}.refs img.zoom{width:100%;opacity:1;cursor:zoom-out}' +
     '.ph{width:100%;aspect-ratio:1;background:#f4f2ec;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:44px;color:#c9c3b3}' +
     '.nof{border:2px dashed #e3dfd3;border-radius:12px;padding:26px 14px;text-align:center;color:#6a7080;font-size:13px}' +
     '.lg{display:inline-block;font-size:10px;font-weight:800;background:#1d2330;color:#fff;border-radius:5px;padding:1px 5px;vertical-align:1px}' +
@@ -203,9 +205,9 @@
   $(".x").onclick = function () { host.hidden = true; };
 
   // ------------------------------------------------------------------ datos
-  async function loadIndex(lang) {
+  async function loadIndex(lang, quiet) {
     if (S.idx[lang]) return S.idx[lang];
-    $("#res").innerHTML = '<div class="msg">Cargando la base de cartas\u2026</div>';
+    if (!quiet) $("#res").innerHTML = '<div class="msg">Cargando la base de cartas\u2026</div>';
     var d = await fetch(PAGES + "data/singles/" + lang + ".json?t=" + Math.floor(Date.now() / 36e5)).then(function (r) { if (!r.ok && MAN[lang]) return { sets: [], cards: [] }; if (!r.ok) throw new Error("No encontr\u00e9 la base de cartas (" + r.status + ")"); return r.json(); });
     d.cards.forEach(function (c) { c.L = lang; c.n = nnum(c[2]); c.w = norm(cardName(c[1])); c.s = norm(d.sets[c[3]][0] + " " + (d.sets[c[3]][2] || "")); });   // incluye la sigla del set (cmm, mh3, sv3pt5...)
     if (lang === "mtg") {      // nombres en español (MTGJSON): "rayo" encuentra Lightning Bolt
@@ -343,6 +345,10 @@
     });
   }
   function search() {
+    if (searchLangs().indexOf("cn") >= 0 && !S.idx.jp && !S.refCargando) {     // para las fotos de referencia de las chinas
+      S.refCargando = 1;
+      loadIndex("jp", true).then(function () { return loadIndex("en", true); }).then(function () { S.refIdx = null; search(); })["catch"](function () {});
+    }
     var L = searchLangs().filter(function (l) { return S.idx[l]; }); if (!L.length) return;
     var toks = norm($("#q").value).split(" ").filter(Boolean);
     if (!toks.length) { $("#res").innerHTML = '<div class="msg">Escrib\u00ed el n\u00famero de la carta (por ejemplo 143/128) o parte del nombre.</div>'; return; }
@@ -372,7 +378,7 @@
     S.tiles = out;
     $("#res").innerHTML = out.length || cnHtml ? out.map(function (c) {
       var p = bestPrice(c[5]);
-      return '<div class="t' + (S.sel === c ? " on" : "") + '" data-pid="' + esc(c[0]) + '" data-l="' + c.L + '">' + (MAN[c.L] ? (c[6] ? '<img loading="lazy" src="' + esc(c[6]) + '" alt="">' : '<div class="ph">' + (c.L === "cn" ? "\u4e2d" : "\u2605") + '</div>') : '<img loading="lazy" src="' + IMG(c[0], 200) + '" alt="">') +
+      return '<div class="t' + (S.sel === c ? " on" : "") + '" data-pid="' + esc(c[0]) + '" data-l="' + c.L + '">' + (MAN[c.L] ? (c[6] ? '<img loading="lazy" src="' + esc(c[6]) + '" alt="">' : (c.L === "cn" && refThumb(c)) || '<div class="ph">' + (c.L === "cn" ? "\u4e2d" : "\u2605") + '</div>') : '<img loading="lazy" src="' + IMG(c[0], 200) + '" alt="">') +
         '<b>' + (L.length > 1 || MAN[c.L] ? '<span class="lg">' + (c.L === "jp" ? "JAP" : c.L === "cn" ? "CHI" : c.L === "mtg" ? "MTG" : c.L === "mv" ? "M/DC" : "ING") + "</span> " : "") + esc(cardName(c[1])) + '</b><small>' + esc(c[2]) + " \u00b7 " + esc(setName(setOf(c))) + "</small>" +
         (c.es ? '<small class="esn">' + esc(c.es) + "</small>" : "") + "<small>" + esc(c[4] || "") + (p ? " \u00b7 US$" + p[1] : "") + '</small><span class="stkbox">' + badge(c) + "</span></div>";
     }).join("") + cnHtml : '<div class="msg">No encontr\u00e9 cartas con eso. Prob\u00e1 solo con el n\u00famero (143/128) o con otra parte del nombre.</div>';
@@ -406,6 +412,37 @@
     var opt = function (c) { return '<option value="' + c.id + '"' + (c.id == sel ? " selected" : "") + ">" + esc(c.path) + "</option>"; };
     return '<option value="">\u2014 Eleg\u00ed la categor\u00eda \u2014</option>' + list.map(opt).join("") + (others.length ? '<optgroup label="Otras categor\u00edas">' + others.map(opt).join("") + "</optgroup>" : "");
   }
+  // ---- foto de referencia para las chinas: la misma carta en japonés/inglés (mismo nombre, rareza parecida). Solo para orientarse.
+  var RZREF = { SAR: /special (art|illustration) rare/, AR: /^(art|illustration) rare/, RR: /double rare/, RRR: /triple rare/, SR: /super rare|ultra rare/,
+    UR: /ultra rare|hyper rare|secret rare/, HR: /hyper rare/, S: /^shiny rare/, SSR: /shiny (super|ultra) rare/, ACE: /ace spec/, CHR: /character( holo)? rare/,
+    CSR: /character super rare/, R: /^rare/, U: /^uncommon/, C: /^common/, PR: /promo/ };
+  function refsFor(c) {
+    if (c.L !== "cn" || !S.idx.jp) return [];
+    if (!S.refIdx) {
+      S.refIdx = {};
+      ["jp", "en"].forEach(function (l) { (S.idx[l] ? S.idx[l].cards : []).forEach(function (x) {
+        var k = norm(cardName(x[1]).replace(/\(.*?\)/g, "")); (S.refIdx[k] = S.refIdx[k] || []).push(x);
+      }); });
+    }
+    var nm = norm(String(c[1] || "").replace(/\(.*?\)/g, "")), re = RZREF[c[4]];
+    var list = (S.refIdx[nm] || []).filter(function (x) { return !/code card|jumbo|deck|box|bundle|pack/i.test(x[1]); });
+    if (re) { var igual = list.filter(function (x) { return re.test(String(x[4] || "").toLowerCase()); }); if (igual.length) list = igual; }
+    return list.slice(0, 6);
+  }
+  function refThumb(c) {
+    var r = refsFor(c)[0];
+    return r ? '<div class="refw"><img loading="lazy" src="' + IMG(r[0], 200) + '" alt=""><span>referencia</span></div>' : "";
+  }
+  async function pintarRefs(c) {
+    var box = $("#refs"); if (!box) return;
+    if (!S.idx.jp) { box.innerHTML = '<div class="hint">Buscando foto de referencia\u2026</div>'; try { await loadIndex("jp", true); await loadIndex("en", true); S.refIdx = null; } catch (e) {} }
+    if (S.sel !== c || !(box = $("#refs"))) return;
+    var rs = refsFor(c);
+    box.innerHTML = rs.length ? '<div class="hint">Referencia: as\u00ed es la carta en japon\u00e9s/ingl\u00e9s (solo para orientarte, <b>no se usa al publicar</b>)</div><div class="refs">' +
+      rs.map(function (r) { return '<img src="' + IMG(r[0], 400) + '" alt="" title="' + esc((r.L === "jp" ? "JAP " : "ING ") + setName(setOf(r)) + " #" + r[2] + " \u00b7 " + (r[4] || "")) + '">'; }).join("") + "</div>"
+      : '<div class="hint">No encontr\u00e9 una referencia en japon\u00e9s/ingl\u00e9s con ese nombre.</div>';
+    box.querySelectorAll(".refs img").forEach(function (im) { im.onclick = function () { im.classList.toggle("zoom"); }; });
+  }
   function showDetailCn(c) {
     S.sel = c; S.own = null; S.extras = [];
     root.querySelectorAll(".t").forEach(function (t) { t.classList.toggle("on", (t.dataset.l === "cn" && S.cnRes[+t.dataset.i] === c) || (t.dataset.pid !== undefined && t.dataset.pid == c[0])); });
@@ -413,6 +450,7 @@
     var cat = (setFull && (S.catMap[L + "|" + setFull] || guessCat(setFull, L))) || (L === "cn" && S.catMap[cnKey(c)]) || S.catMap[L + "|last"] || "";
     var rzs = RZ.indexOf(c[4]) >= 0 ? RZ : RZ.concat([c[4]]);
     $("#det").innerHTML = '<img class="big" id="big" alt="" hidden><div class="nof" id="nof">Sin foto (es opcional).<br>Peg\u00e1 (Ctrl+V), arrastr\u00e1 o eleg\u00ed una foto si quer\u00e9s ponerle.</div>' +
+      (L === "cn" ? '<div id="refs"></div>' : "") +
       '<div class="foto"><label class="sec">Elegir foto<input id="own" type="file" accept="image/*" multiple hidden></label>' +
       '<button class="sec" id="rmown" hidden>Sacar la foto</button><span id="fotoinfo"></span></div>' +
       '<div class="xs"><div id="xs"></div><label class="sec mas">+ M\u00e1s fotos<input id="xf" type="file" accept="image/*" multiple hidden></label></div>' +
@@ -437,6 +475,7 @@
     $("#xf").onchange = function () { if (this.files && this.files.length) agregarFotos(this.files, false); this.value = ""; };
     pintarExtras();
     $("#rmown").onclick = function () { setOwn(null); };
+    if (L === "cn") pintarRefs(c);
     renderLog();
     existentes(c);
   }
