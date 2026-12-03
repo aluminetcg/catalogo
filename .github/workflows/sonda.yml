@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -s https://d2op8dwcequzql.cloudfront.net/assets/1.38.0/templates/classic/js/main.js -o m.js; ls -la m.js
-          grep -o '.\{0,60\}v4/[a-zA-Z/_-]*.\{0,120\}' m.js | head -40
-          curl -s https://d2op8dwcequzql.cloudfront.net/assets/1.38.0/shared/js/helpers.js -o h.js
-          grep -o '.\{0,60\}v4/[a-zA-Z/_-]*.\{0,120\}' h.js | head -20
+          curl -s -c j -b j -A "Mozilla/5.0" https://aluminetcg.com.ar/ -o h.html
+          T=$(grep -o 'csrf_token *= *"[^"]*"' h.html | head -1 | sed 's/.*"\(.*\)"/\1/'); echo "csrf len ${#T}"
+          for u in "/v4/search-product?query=sun%20seed" "/v4/product?id=26193054" "/v4/product?idProductos=26193054"; do
+            echo "== $u"; curl -s -c j -b j -A "Mozilla/5.0" -H "X-CSRF-TOKEN: $T" -H "X-Requested-With: XMLHttpRequest" "https://aluminetcg.com.ar$u" | head -c 700; echo; sleep 2; done
