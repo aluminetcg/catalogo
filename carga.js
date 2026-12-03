@@ -451,6 +451,7 @@
     var rzs = RZ.indexOf(c[4]) >= 0 ? RZ : RZ.concat([c[4]]);
     $("#det").innerHTML = '<img class="big" id="big" alt="" hidden><div class="nof" id="nof">Sin foto (es opcional).<br>Peg\u00e1 (Ctrl+V), arrastr\u00e1 o eleg\u00ed una foto si quer\u00e9s ponerle.</div>' +
       (L === "cn" ? '<div id="refs"></div>' : "") +
+      (L === "mv" ? '<div class="foto"><button class="sec" id="vtcdb" type="button">\ud83d\udd0e Ver la carta en TCDB</button><span class="hint">abre una ventanita con las fotos (no se usan para publicar)</span></div>' : "") +
       '<div class="foto"><label class="sec">Elegir foto<input id="own" type="file" accept="image/*" multiple hidden></label>' +
       '<button class="sec" id="rmown" hidden>Sacar la foto</button><span id="fotoinfo"></span></div>' +
       '<div class="xs"><div id="xs"></div><label class="sec mas">+ M\u00e1s fotos<input id="xf" type="file" accept="image/*" multiple hidden></label></div>' +
@@ -476,6 +477,10 @@
     pintarExtras();
     $("#rmown").onclick = function () { setOwn(null); };
     if (L === "cn") pintarRefs(c);
+    if ($("#vtcdb")) $("#vtcdb").onclick = function () {      // solo abre la búsqueda en otra ventana: no se baja ni se guarda nada
+      var q = "site:tcdb.com " + (setFull ? setName(setFull) : "") + " #" + c[2] + " " + cardName(c[1]);
+      window.open("https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(q), "tcdb", "width=900,height=800,left=" + (screen.width - 920) + ",top=40");
+    };
     renderLog();
     existentes(c);
   }
