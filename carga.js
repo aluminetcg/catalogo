@@ -840,7 +840,7 @@
       say("hint", "Creando el producto\u2026");
       var payload = function (fotos) { return {
         atributos: [], imagenes: fotos, categorias_secundarias: [+cat], idCategorias: +cat,
-        p_nombre: title, p_descripcion: (c.L === "comic" && c.desc) || "", p_tipo_venta: 0, p_producto_digital: 0, p_cantidad_minima: 1, p_atributos: 0,
+        p_nombre: title, p_descripcion: "", p_tipo_venta: 0, p_producto_digital: 0, p_cantidad_minima: 1, p_atributos: 0,
         stock: [{ idStock: -1, s_alto: "1", s_ancho: "1", s_peso: "0.01", s_profundidad: "1", s_precio: String(price), s_precio_oferta: "",
           s_sku: "", s_precio_mayorista: "", s_cantidad: String(stock), s_cantidad_minima: "1", s_producto_digital_link: "",
           s_producto_digital_observacion: "", s_producto_digital_plazo: "", s_mostrar_precio: 1, s_imagen: 0 }]
