@@ -10,14 +10,7 @@ jobs:
           s = requests.Session(); s.headers["User-Agent"] = "Mozilla/5.0"
           s.get("https://aluminetcg.com.ar/")
           H = {"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"}
-          for pag in range(0, 7):
-              r = s.get(f"https://aluminetcg.com.ar/v4/product/category?filter_page={pag}&filter_order=0&filter_categories%5B%5D=3788983", headers=H)
-              d = r.json().get("data") or []
-              ceros = sum(1 for p in d if sum(int(x.get("s_cantidad") or 0) for x in p.get("stock") or []) == 0)
-              ids = [p["idProductos"] for p in d]
-              print(pag, r.status_code, len(d), "sin stock:", ceros, "esta:", 25114980 in ids)
-              for p in d:
-                  if p["idProductos"] == 25114980 or "Behold" in p.get("p_nombre", ""):
-                      print("   ", p["idProductos"], p.get("p_nombre"), p.get("p_precio"), [(x.get("s_cantidad"), x.get("s_ilimitado")) for x in p.get("stock") or []])
-          r = s.get("https://aluminetcg.com.ar/v4/search-product?query=behold%20the%20multiverse", headers=H)
-          print(r.status_code, r.text[:1500])
+          for q in ["pikachu", "charizard", "Behold the Multiverse Kaldheim", "Lightning Bolt", "Umbreon VMAX Evolving Skies"]:
+              r = s.get("https://aluminetcg.com.ar/v4/search-product", params={"query": q}, headers=H)
+              sg = r.json().get("suggestions") or []
+              print(q, r.status_code, len(sg), [x["value"] for x in sg][:3])
