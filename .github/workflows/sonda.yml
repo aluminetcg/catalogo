@@ -1,0 +1,9 @@
+name: sonda (temporal)
+on: workflow_dispatch
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -i https://gentle-moon-9e6c.mghigliotti.workers.dev/ | head -20; echo
+          curl -s -i "https://gentle-moon-9e6c.mghigliotti.workers.dev/api/issue/?series_name=batman&number=423" | head -20
