@@ -11,8 +11,8 @@
   var AUTH = "https://auth0.empretienda.com", CID = "Kzsbi2SzTmTYF5tZnKOPN63wYpaDACMV";
   var IMG = function (pid, size) { return "https://tcgplayer-cdn.tcgplayer.com/product/" + pid + "_in_" + size + "x" + size + ".jpg"; };
   var BASICAS = { "": 1, "Common": 1, "Uncommon": 1, "Rare": 1, "C": 1, "U": 1, "R": 1 };
-  var ROOTS = { en: /ingl/i, jp: /jap/i, cn: /chin/i, mtg: /mtg|magic/i, mv: /marvel|\bdc\b/i };
-  var MAN = { cn: 1, mv: 1 };          // bases armadas a mano: sin foto ni precio de referencia
+  var ROOTS = { en: /ingl/i, jp: /jap/i, cn: /chin/i, mtg: /mtg|magic/i, mv: /marvel|\bdc\b/i, comic: /c[o\u00f3]mic/i };
+  var MAN = { cn: 1, mv: 1, comic: 1 };          // bases armadas a mano: sin foto ni precio de referencia
   var RZ = ["", "AR", "SAR", "SR", "UR", "CHR", "CSR", "HR", "RR", "RRR", "Holo", "Reverse", "Masterball Reverse", "Pokeball Reverse", "Promo"];
   var CDN = "https://d22fxaf9t8d39k.cloudfront.net/";
 
@@ -193,7 +193,7 @@
     '</style>' +
     '<div class="wrap"><header>' +
     '<b>ALUMINE<span>TCG</span> \u00b7 carga r\u00e1pida</b>' +
-    '<select id="lang"><option value="all">Pok\u00e9mon Ingl\u00e9s + Japon\u00e9s + Chino</option><option value="en">Pok\u00e9mon Ingl\u00e9s</option><option value="jp">Pok\u00e9mon Japon\u00e9s</option><option value="cn">Pok\u00e9mon Chino (a mano)</option><option value="mtg">Magic</option><option value="mv">Marvel y DC vintage (a mano)</option></select>' +
+    '<select id="lang"><option value="all">Pok\u00e9mon Ingl\u00e9s + Japon\u00e9s + Chino</option><option value="en">Pok\u00e9mon Ingl\u00e9s</option><option value="jp">Pok\u00e9mon Japon\u00e9s</option><option value="cn">Pok\u00e9mon Chino (a mano)</option><option value="mtg">Magic</option><option value="mv">Marvel y DC vintage (a mano)</option><option value="comic">C\u00f3mics en ingl\u00e9s (Metron)</option></select>' +
     '<input id="q" type="search" placeholder="N\u00famero y/o nombre: 143/128, kommo-o 143, charizard 151\u2026" autocomplete="off">' +
     '<label>Precio = TCG \u00d7 d\u00f3lar \u00d7 <input id="mult" type="number" step="0.05" min="0.1"></label>' +
     '<label id="dolar"></label>' +
@@ -207,6 +207,7 @@
   // ------------------------------------------------------------------ datos
   async function loadIndex(lang, quiet) {
     if (S.idx[lang]) return S.idx[lang];
+    if (lang === "comic") return (S.idx.comic = { sets: [], cards: [] });      // los c\u00f3mics se buscan en vivo en Metron
     if (!quiet) $("#res").innerHTML = '<div class="msg">Cargando la base de cartas\u2026</div>';
     var d = await fetch(PAGES + "data/singles/" + lang + ".json?t=" + Math.floor(Date.now() / 36e5)).then(function (r) { if (!r.ok && MAN[lang]) return { sets: [], cards: [] }; if (!r.ok) throw new Error("No encontr\u00e9 la base de cartas (" + r.status + ")"); return r.json(); });
     d.cards.forEach(function (c) { c.L = lang; c.n = nnum(c[2]); c.w = norm(cardName(c[1])); c.s = norm(d.sets[c[3]][0] + " " + (d.sets[c[3]][2] || "")); });   // incluye la sigla del set (cmm, mh3, sv3pt5...)
@@ -345,6 +346,7 @@
     });
   }
   function search() {
+    if (S.lang === "comic") return searchComic();
     if (searchLangs().indexOf("cn") >= 0 && !S.idx.jp && !S.refCargando) {     // para las fotos de referencia de las chinas
       S.refCargando = 1;
       loadIndex("jp", true).then(function () { return loadIndex("en", true); }).then(function () { S.refIdx = null; search(); })["catch"](function () {});
@@ -383,6 +385,97 @@
         (c.es ? '<small class="esn">' + esc(c.es) + "</small>" : "") + "<small>" + esc(c[4] || "") + (p ? " \u00b7 US$" + p[1] : "") + '</small><span class="stkbox">' + badge(c) + "</span></div>";
     }).join("") + cnHtml : '<div class="msg">No encontr\u00e9 cartas con eso. Prob\u00e1 solo con el n\u00famero (143/128) o con otra parte del nombre.</div>';
   }
+  // ------------------------------------------------------------------ c\u00f3mics (Metron, a trav\u00e9s de tu puente de Cloudflare)
+  // Metron da la ficha (serie, n\u00famero, fecha, editorial, variantes). La tapa es solo de referencia: no se sube a la tienda.
+  var comT, comSeq = 0;
+  function comCfg() { return { u: String(lsGet("comic-url", "") || "").trim().replace(/\/+$/, ""), k: String(lsGet("comic-clave", "") || "") }; }
+  function comicSetup(msg) {
+    var c = comCfg();
+    $("#res").innerHTML = '<div class="msg" style="text-align:left;max-width:520px;margin:0 auto">' + (msg ? '<div class="err">' + esc(msg) + "</div><br>" : "") +
+      "<b>Conectar con Metron</b><br>Peg\u00e1 la direcci\u00f3n de tu puente de Cloudflare y la clave que inventaste. Quedan guardadas en esta compu.<br><br>" +
+      '<input id="cwu" placeholder="https://\u2026.workers.dev" style="width:100%;padding:9px;margin-bottom:8px;font:inherit">' +
+      '<input id="cwk" type="password" placeholder="Clave" style="width:100%;padding:9px;margin-bottom:8px;font:inherit">' +
+      '<button class="go" id="cws" style="width:100%">Guardar</button></div>';
+    $("#cwu").value = c.u; $("#cwk").value = c.k;
+    $("#cws").onclick = function () { lsSet("comic-url", $("#cwu").value.trim()); lsSet("comic-clave", $("#cwk").value.trim()); search(); };
+  }
+  function metron(path) {
+    var c = comCfg();
+    return fetch(c.u + "/api/" + path, { headers: { "X-Clave": c.k } }).then(function (r) {
+      if (r.status === 401) { var e = new Error("El puente no acept\u00f3 la clave, o los datos de tu cuenta de Metron en Cloudflare no son correctos."); e.cfg = 1; throw e; }
+      if (r.status === 429) throw new Error("Metron pide esperar un poco (acepta 20 b\u00fasquedas por minuto). Prob\u00e1 de nuevo en unos segundos.");
+      if (!r.ok) throw new Error("Metron respondi\u00f3 " + r.status);
+      return r.json();
+    }, function () { var e = new Error("No pude conectar con el puente. Revis\u00e1 la direcci\u00f3n."); e.cfg = 1; throw e; });
+  }
+  function searchComic() {
+    var cfg = comCfg();
+    if (!cfg.u || !cfg.k) return comicSetup();
+    var raw = $("#q").value.replace(/#/g, " ").replace(/\s+/g, " ").trim();
+    clearTimeout(comT);
+    if (!raw) { $("#res").innerHTML = '<div class="msg">Escrib\u00ed la serie y el n\u00famero: amazing spider-man 300, x-men 1 1991, batman 423\u2026<br><small>Datos de <a href="https://metron.cloud" target="_blank" rel="noopener">Metron</a> (CC BY-SA 4.0). <a href="#" id="cwcfg">Cambiar puente o clave</a></small></div>'; $("#cwcfg").onclick = function (e) { e.preventDefault(); comicSetup(); }; return; }
+    comT = setTimeout(function () { buscarComic(raw); }, 450);
+  }
+  async function buscarComic(raw) {
+    var seq = ++comSeq, toks = raw.split(" "), year = "", num = "", serie = [];
+    var esNum = function (t) { return /^\d+(\.\d+)?[a-z]?$/i.test(t) || /^-?\d+$/.test(t); };
+    var nums = toks.filter(esNum);
+    toks.forEach(function (t, i) {
+      var y = t.replace(/[()]/g, "");
+      if (i > 0 && /^(19[3-9]\d|20[0-3]\d)$/.test(y) && (nums.length > 1 || /\(/.test(t))) { year = y; return; }
+      serie.push(t);
+    });
+    for (var i = serie.length - 1; i > 0; i--) if (esNum(serie[i])) { num = serie.splice(i, 1)[0]; break; }
+    serie = serie.join(" ");
+    if (!serie) { $("#res").innerHTML = '<div class="msg">Falta el nombre de la serie.</div>'; return; }
+    $("#res").innerHTML = '<div class="msg">Buscando en Metron\u2026</div>';
+    var q = "series_name=" + encodeURIComponent(serie) + (num ? "&number=" + encodeURIComponent(num) : "");
+    try {
+      var d = await metron("issue/?" + q + (year ? "&cover_year=" + year : ""));
+      if (year && !(d.results || []).length) d = await metron("issue/?" + q + "&series_year_began=" + year);    // o es el a\u00f1o en que empez\u00f3 la serie
+      if (seq !== comSeq) return;
+      var rs = (d.results || []).slice(0, 60);
+      S.comRes = rs.map(function (r) {
+        var sr = r.series || {}, c = ["mt" + r.id, sr.name || serie, String(r.number || ""), 0, "", {}];
+        c.L = "comic"; c.mid = r.id; c.ref = r.image || ""; c.issue = r.issue || ""; c.fecha = r.cover_date || ""; c.year = String(r.cover_date || "").slice(0, 4); c.began = sr.year_began || "";
+        return c;
+      });
+      $("#res").innerHTML = rs.length ? S.comRes.map(function (c, i) {
+        return '<div class="t' + (S.sel && S.sel.mid === c.mid ? " on" : "") + '" data-l="comic" data-i="' + i + '">' +
+          (c.ref ? '<div class="refw"><img loading="lazy" src="' + esc(c.ref) + '" alt="" style="opacity:.9;filter:none"></div>' : '<div class="ph">\u2605</div>') +
+          "<b>" + esc(c.issue || c[1] + " #" + c[2]) + "</b><small>" + esc(c.fecha ? "Tapa " + c.fecha.slice(0, 7) : "") + (c.began ? " \u00b7 serie de " + c.began : "") + "</small></div>";
+      }).join("") + '<div class="msg" style="padding:8px">' + (d.count > rs.length ? "Hay " + d.count + " resultados: sum\u00e1 el n\u00famero o el a\u00f1o para achicar. " : "") +
+        '<small>Datos de <a href="https://metron.cloud" target="_blank" rel="noopener">Metron</a> (CC BY-SA 4.0)</small></div>'
+        : '<div class="msg">No encontr\u00e9 nada en Metron con eso. Prob\u00e1 con el nombre de la serie tal cual (amazing spider-man) y el n\u00famero, sin el a\u00f1o.</div>';
+    } catch (e) {
+      if (seq !== comSeq) return;
+      if (e.cfg) return comicSetup(e.message);
+      $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>";
+    }
+  }
+  function pcLink(c) { return "https://www.pricecharting.com/search-products?type=prices&q=" + encodeURIComponent((c[1] + " " + c[2]).trim()); }
+  async function pintarComic(c) {
+    var box = $("#refs"); if (!box) return;
+    box.innerHTML = (c.ref ? '<div class="hint">Tapa de referencia (Metron): <b>no se sube a la tienda</b>, us\u00e1 tu foto.</div><div class="refs"><img src="' + esc(c.ref) + '" alt=""></div>' : "") + '<div class="hint">Buscando la ficha\u2026</div>';
+    try {
+      var d = c.det || (c.det = await metron("issue/" + c.mid + "/"));
+      if (S.sel !== c || !(box = $("#refs"))) return;
+      var vs = (d.variants || []).filter(function (v) { return v.image || v.name; });
+      var pub = (d.publisher && d.publisher.name) || "";
+      c.desc = "<p>" + [pub && "Editorial: " + esc(pub), c.fecha && "Fecha de tapa: " + esc(c.fecha.slice(0, 7)), d.page && "P\u00e1ginas: " + esc(d.page)].filter(Boolean).join("<br>") +
+        '</p><p><small>Datos de la ficha: <a href="https://metron.cloud">Metron</a>, licencia CC BY-SA 4.0.</small></p>';
+      box.innerHTML = '<div class="hint">' + [pub, c.fecha && "tapa " + c.fecha.slice(0, 7), d.price && "precio de tapa US$" + d.price].filter(Boolean).map(esc).join(" \u00b7 ") + "</div>" +
+        '<div class="hint">Tapas de referencia (Metron): <b>no se suben a la tienda</b>, us\u00e1 tu foto. Toc\u00e1 una para agrandarla.</div><div class="refs">' +
+        [{ name: "", image: c.ref || d.image }].concat(vs).filter(function (v) { return v.image; }).map(function (v) { return '<img src="' + esc(v.image) + '" alt="" title="' + esc(v.name || "Portada principal") + '">'; }).join("") + "</div>";
+      box.querySelectorAll(".refs img").forEach(function (im) { im.onclick = function () { im.classList.toggle("zoom"); }; });
+      var sel = $("#vr");
+      if (sel && vs.length) {
+        sel.innerHTML = '<option value="">Portada principal</option>' + vs.map(function (v) { return '<option value="' + esc(v.name || "Variante") + '">' + esc(v.name || "Variante") + "</option>"; }).join("");
+        sel.value = c.variant || ""; $("#vrl").hidden = false;
+      }
+    } catch (e) { if (S.sel === c && $("#refs")) $("#refs").insertAdjacentHTML("beforeend", '<div class="hint">No pude traer la ficha: ' + esc(e.message) + "</div>"); }
+  }
+
   function bestPrice(prices, prefer) {
     var ks = Object.keys(prices || {}); if (!ks.length) return null;
     if (prefer && prices[prefer]) return [prefer, prices[prefer]];
@@ -394,6 +487,7 @@
   // ------------------------------------------------------------------ detalle
   function titleFor(c, catId) {
     var cat = S.cats.filter(function (x) { return x.id == catId; })[0];
+    if (c.L === "comic") return [c[1], c[2] && "#" + c[2], c.variant, c.year && "(" + c.year + ")"].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);    // "Amazing Spider-Man #300 (1988)"
     if (c.L === "mv") return [setOf(c) + " #" + c[2], "-", c[1]].join(" ").replace(/\s+/g, " ").slice(0, 80);   // "1990 Impel Marvel Universe #19 - Mister Fantastic"
     var set = cat ? cat.name : c.L === "cn" ? "" : setName(setOf(c));
     if (c.L === "mtg") {     // como ya est\u00e1n en la tienda: "Saruman of Many Colors #35 Borderless Foil The Hobbit"
@@ -445,20 +539,22 @@
   }
   function showDetailCn(c) {
     S.sel = c; S.own = null; S.extras = [];
-    root.querySelectorAll(".t").forEach(function (t) { t.classList.toggle("on", (t.dataset.l === "cn" && S.cnRes[+t.dataset.i] === c) || (t.dataset.pid !== undefined && t.dataset.pid == c[0])); });
+    root.querySelectorAll(".t").forEach(function (t) { t.classList.toggle("on", (t.dataset.l === "comic" && (S.comRes || [])[+t.dataset.i] === c) || (t.dataset.l === "cn" && S.cnRes[+t.dataset.i] === c) || (t.dataset.pid !== undefined && t.dataset.pid == c[0])); });
     var L = c.L, setFull = typeof c[0] === "string" && c[0].indexOf(L + "|") === 0 ? setOf(c) : "";
     var cat = (setFull && (S.catMap[L + "|" + setFull] || guessCat(setFull, L))) || (L === "cn" && S.catMap[cnKey(c)]) || S.catMap[L + "|last"] || "";
     var rzs = RZ.indexOf(c[4]) >= 0 ? RZ : RZ.concat([c[4]]);
     $("#det").innerHTML = '<img class="big" id="big" alt="" hidden><div class="nof" id="nof">Sin foto (es opcional).<br>Peg\u00e1 (Ctrl+V), arrastr\u00e1 o eleg\u00ed una foto si quer\u00e9s ponerle.</div>' +
-      (L === "cn" ? '<div id="refs"></div>' : "") +
+      (L === "cn" || L === "comic" ? '<div id="refs"></div>' : "") +
       '<div class="foto"><label class="sec">Elegir foto<input id="own" type="file" accept="image/*" multiple hidden></label>' +
       '<button class="sec" id="rmown" hidden>Sacar la foto</button><span id="fotoinfo"></span></div>' +
       '<div class="xs"><div id="xs"></div><label class="sec mas">+ M\u00e1s fotos<input id="xf" type="file" accept="image/*" multiple hidden></label></div>' +
       (c[6] ? '<label style="flex-direction:row;align-items:center;gap:6px"><input id="uf" type="checkbox" checked style="width:auto"> Usar la foto de tu publicaci\u00f3n anterior de esta carta</label>' : "") +
-      '<div class="row"><label>Nombre<input id="nm"></label><label' + (L === "cn" ? "" : " hidden") + '>Rareza<select id="rz">' + rzs.map(function (r) { return '<option value="' + esc(r) + '"' + (r === c[4] ? " selected" : "") + ">" + esc(r || "(ninguna)") + "</option>"; }).join("") + "</select></label></div>" +
+      '<div class="row"><label>' + (L === "comic" ? "Serie" : "Nombre") + '<input id="nm"></label>' + (L === "comic" ? '<label style="flex:0 0 90px">N\u00famero<input id="nu"></label>' : "") + '<label' + (L === "cn" ? "" : " hidden") + '>Rareza<select id="rz">' + rzs.map(function (r) { return '<option value="' + esc(r) + '"' + (r === c[4] ? " selected" : "") + ">" + esc(r || "(ninguna)") + "</option>"; }).join("") + "</select></label></div>" +
       (setFull ? '<div class="hint">De tu base ' + (L === "cn" ? "china" : "Marvel y DC") + ": " + esc(setFull) + " #" + esc(c[2]) + "</div>" : "") +
+      (L === "comic" ? '<label id="vrl" hidden>Variante<select id="vr"></select></label>' : "") +
       '<label>T\u00edtulo del producto<input id="ti" maxlength="80"></label>' +
       '<label>Categor\u00eda<select id="ca">' + catOptions(cat, L) + "</select></label>" +
+      (L === "comic" ? '<div><a class="sec" id="pc" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Ver precio en PriceCharting \u2197</a> <span class="hint">se abre en otra pesta\u00f1a</span></div>' : "") +
       '<div class="row"><label>Precio $<input id="pr" type="number" min="1" step="1" placeholder="a mano"></label><label>Stock<input id="st" type="number" min="1" step="1" value="1"></label></div>' +
       '<button class="go" id="add">Cargar nueva</button>' +
       '<div id="out"></div><div id="ex" class="hint">Buscando si ya la ten\u00e9s cargada\u2026</div>' +
@@ -467,7 +563,12 @@
     $("#ti").value = titleFor(c, cat);
     if (c[6]) { $("#big").src = c[6]; $("#big").hidden = false; $("#nof").hidden = true; $("#fotoinfo").textContent = "Foto de una publicaci\u00f3n tuya de esta carta."; }
     var te;
-    $("#nm").oninput = function () { c[1] = this.value.trim(); $("#ti").value = titleFor(c, $("#ca").value); clearTimeout(te); te = setTimeout(function () { $("#ex").innerHTML = "Buscando si ya la ten\u00e9s cargada\u2026"; existentes(c); }, 500); };
+    if (L === "comic") {
+      $("#nu").value = c[2]; $("#pc").href = pcLink(c);
+      $("#nu").oninput = function () { c[2] = this.value.replace(/#/g, "").trim(); $("#ti").value = titleFor(c, $("#ca").value); $("#pc").href = pcLink(c); };
+      $("#vr").onchange = function () { c.variant = this.value; $("#ti").value = titleFor(c, $("#ca").value); };
+    }
+    $("#nm").oninput = function () { c[1] = this.value.trim(); $("#ti").value = titleFor(c, $("#ca").value); if ($("#pc")) $("#pc").href = pcLink(c); clearTimeout(te); te = setTimeout(function () { $("#ex").innerHTML = "Buscando si ya la ten\u00e9s cargada\u2026"; existentes(c); }, 500); };
     $("#rz").onchange = function () { c[4] = this.value; $("#ti").value = titleFor(c, $("#ca").value); };
     $("#ca").onchange = function () { $("#ti").value = titleFor(c, $("#ca").value); };
     $("#add").onclick = function () { crear(c); };
@@ -476,6 +577,7 @@
     pintarExtras();
     $("#rmown").onclick = function () { setOwn(null); };
     if (L === "cn") pintarRefs(c);
+    if (L === "comic") pintarComic(c);
     renderLog();
     existentes(c);
   }
@@ -692,7 +794,7 @@
       say("hint", "Creando el producto\u2026");
       var payload = function (fotos) { return {
         atributos: [], imagenes: fotos, categorias_secundarias: [+cat], idCategorias: +cat,
-        p_nombre: title, p_descripcion: "", p_tipo_venta: 0, p_producto_digital: 0, p_cantidad_minima: 1, p_atributos: 0,
+        p_nombre: title, p_descripcion: (c.L === "comic" && c.desc) || "", p_tipo_venta: 0, p_producto_digital: 0, p_cantidad_minima: 1, p_atributos: 0,
         stock: [{ idStock: -1, s_alto: "1", s_ancho: "1", s_peso: "0.01", s_profundidad: "1", s_precio: String(price), s_precio_oferta: "",
           s_sku: "", s_precio_mayorista: "", s_cantidad: String(stock), s_cantidad_minima: "1", s_producto_digital_link: "",
           s_producto_digital_observacion: "", s_producto_digital_plazo: "", s_mostrar_precio: 1, s_imagen: 0 }]
@@ -761,10 +863,11 @@
   });
   $("#res").addEventListener("click", function (e) {
     var t = e.target.closest(".t"); if (!t) return;
+    if (t.dataset.l === "comic") { if ((S.comRes || [])[+t.dataset.i]) showDetail(S.comRes[+t.dataset.i]); return; }
     if (t.dataset.l === "cn" && t.dataset.i !== undefined) { if (S.cnRes[+t.dataset.i]) showDetail(S.cnRes[+t.dataset.i]); return; }
     var c = S.idx[t.dataset.l].cards.filter(function (x) { return x[0] == t.dataset.pid; })[0]; if (c) showDetail(c);
   });
-  $("#lang").onchange = async function () { S.lang = this.value; ls.set("lang", S.lang); S.sel = null; try { await loadAll(); search(); } catch (e) { $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; } };
+  $("#lang").onchange = async function () { S.lang = this.value; $("#q").placeholder = S.lang === "comic" ? "Serie y n\u00famero: amazing spider-man 300, x-men 1 1991\u2026" : "N\u00famero y/o nombre: 143/128, kommo-o 143, charizard 151\u2026"; ls.set("lang", S.lang); S.sel = null; try { await loadAll(); search(); } catch (e) { $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; } };
   $("#mult").onchange = function () { S.mult = Math.max(0.1, +this.value || 1); ls.set("mult", S.mult); if (S.sel && $("#pk")) $("#pk").onchange(); };
 
   window.__alumineCarga = { open: function () { host.hidden = false; $("#q").focus(); } };
@@ -777,7 +880,8 @@
       await token();
       S.cats = flatCats(await api("/categoria"), [], []);
       await loadAll();
-      $("#res").innerHTML = '<div class="msg">Escrib\u00ed el n\u00famero de la carta (por ejemplo 143/128) o parte del nombre.</div>';
+      if (S.lang === "comic") { $("#q").placeholder = "Serie y n\u00famero: amazing spider-man 300, x-men 1 1991\u2026"; searchComic(); }
+      else $("#res").innerHTML = '<div class="msg">Escrib\u00ed el n\u00famero de la carta (por ejemplo 143/128) o parte del nombre.</div>';
       $("#q").focus();
     } catch (e) { $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; }
   })();
