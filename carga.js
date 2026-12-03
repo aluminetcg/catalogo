@@ -422,7 +422,14 @@
     if (!raw) { $("#res").innerHTML = '<div class="msg">Escrib\u00ed la serie y el n\u00famero: amazing spider-man 300, x-men 1 1991, batman 423\u2026<br><small>Datos de <a href="https://metron.cloud" target="_blank" rel="noopener">Metron</a> (CC BY-SA 4.0). <a href="#" id="cwcfg">Cambiar puente o clave</a></small></div>'; $("#cwcfg").onclick = function (e) { e.preventDefault(); comicSetup(); }; return; }
     comT = setTimeout(function () { buscarComic(raw); }, 450);
   }
-  async function buscarComic(raw) {
+  async function buscarComic(raw, serieId) {
+    if (serieId) {        // eligi\u00f3 una serie de la lista
+      var sq = ++comSeq;
+      $("#res").innerHTML = '<div class="msg">Buscando en Metron\u2026</div>';
+      try { var ds = await metron("issue/?series_id=" + serieId + (S.comNum ? "&number=" + encodeURIComponent(S.comNum) : "")); if (sq === comSeq) pintarComics(ds, ""); }
+      catch (e) { if (sq === comSeq) $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; }
+      return;
+    }
     var seq = ++comSeq, toks = raw.split(" "), year = "", num = "", serie = [];
     var esNum = function (t) { return /^\d+(\.\d+)?[a-z]?$/i.test(t) || /^-?\d+$/.test(t); };
     var nums = toks.filter(esNum);
@@ -445,7 +452,16 @@
         if (clave) {
           var ss = await metron("series/?name=" + encodeURIComponent(clave));
           var junta = function (t) { return norm(t).replace(/ /g, ""); };
-          var cand = (ss.results || []).filter(function (x) { var t = junta(x.series || x.name || x.display_name || ""); return pal.every(function (w) { return t.indexOf(w.replace(/ /g, "")) >= 0; }); }).slice(0, 4);
+          var snom = function (x) { return x.series || x.display_name || x.name || ""; };
+          var cand = (ss.results || []).filter(function (x) { var t = junta(snom(x)); return pal.every(function (w) { return t.indexOf(w.replace(/ /g, "")) >= 0; }); }).slice(0, 4);
+          if (!cand.length) {          // ninguna coincide entera: mostrar las series que tienen esa palabra para elegir a mano
+            if (seq !== comSeq) return;
+            S.comSer = (ss.results || []).slice(0, 40); S.comNum = num;
+            $("#res").innerHTML = S.comSer.length ? '<div class="msg" style="padding:8px 0 0;text-align:left">No hay una serie que coincida exacto. Series de Metron con \u201c' + esc(clave) + '\u201d (toc\u00e1 la que es):</div>' +
+              S.comSer.map(function (x, i) { return '<div class="t" data-l="cser" data-i="' + i + '"><div class="ph">\u2605</div><b>' + esc(snom(x)) + "</b><small>" + esc([x.year_began, x.issue_count && x.issue_count + " n\u00fameros"].filter(Boolean).join(" \u00b7 ")) + "</small></div>"; }).join("")
+              : '<div class="msg">Metron no tiene ninguna serie con \u201c' + esc(clave) + '\u201d en el nombre: puede que esa serie no est\u00e9 cargada en Metron. Fijate en metron.cloud; si no est\u00e1, se carga a mano eligiendo otra serie y cambiando el nombre.</div>';
+            return;
+          }
           var todos = [];
           for (var ci = 0; ci < cand.length; ci++) {
             var di = await metron("issue/?series_id=" + cand[ci].id + (num ? "&number=" + encodeURIComponent(num) : "") + (year ? "&cover_year=" + year : ""));
@@ -455,24 +471,27 @@
         }
       }
       if (seq !== comSeq) return;
-      var rs = (d.results || []).slice(0, 60);
-      S.comRes = rs.map(function (r) {
-        var sr = r.series || {}, c = ["mt" + r.id, sr.name || serie, String(r.number || ""), 0, "", {}];
-        c.L = "comic"; c.mid = r.id; c.ref = r.image || ""; c.issue = r.issue || ""; c.fecha = r.cover_date || ""; c.year = String(r.cover_date || "").slice(0, 4); c.began = sr.year_began || "";
-        return c;
-      });
-      $("#res").innerHTML = rs.length ? S.comRes.map(function (c, i) {
-        return '<div class="t' + (S.sel && S.sel.mid === c.mid ? " on" : "") + '" data-l="comic" data-i="' + i + '">' +
-          (c.ref ? '<div class="refw"><img loading="lazy" src="' + esc(c.ref) + '" alt="" style="opacity:.9;filter:none"></div>' : '<div class="ph">\u2605</div>') +
-          "<b>" + esc(c.issue || c[1] + " #" + c[2]) + "</b><small>" + esc(c.fecha ? "Tapa " + c.fecha.slice(0, 7) : "") + (c.began ? " \u00b7 serie de " + c.began : "") + "</small></div>";
-      }).join("") + '<div class="msg" style="padding:8px">' + (d.count > rs.length ? "Hay " + d.count + " resultados: sum\u00e1 el n\u00famero o el a\u00f1o para achicar. " : "") +
-        '<small>Datos de <a href="https://metron.cloud" target="_blank" rel="noopener">Metron</a> (CC BY-SA 4.0)</small></div>'
-        : '<div class="msg">No encontr\u00e9 nada en Metron con eso. Prob\u00e1 con el nombre de la serie tal cual (amazing spider-man) y el n\u00famero, sin el a\u00f1o.</div>';
+      pintarComics(d, serie);
     } catch (e) {
       if (seq !== comSeq) return;
       if (e.cfg) return comicSetup(e.message);
       $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>";
     }
+  }
+  function pintarComics(d, serie) {
+    var rs = (d.results || []).slice(0, 60);
+    S.comRes = rs.map(function (r) {
+      var sr = r.series || {}, c = ["mt" + r.id, sr.name || serie, String(r.number || ""), 0, "", {}];
+      c.L = "comic"; c.mid = r.id; c.ref = r.image || ""; c.issue = r.issue || ""; c.fecha = r.cover_date || ""; c.year = String(r.cover_date || "").slice(0, 4); c.began = sr.year_began || "";
+      return c;
+    });
+    $("#res").innerHTML = rs.length ? S.comRes.map(function (c, i) {
+      return '<div class="t' + (S.sel && S.sel.mid === c.mid ? " on" : "") + '" data-l="comic" data-i="' + i + '">' +
+        (c.ref ? '<div class="refw"><img loading="lazy" src="' + esc(c.ref) + '" alt="" style="opacity:.9;filter:none"></div>' : '<div class="ph">\u2605</div>') +
+        "<b>" + esc(c.issue || c[1] + " #" + c[2]) + "</b><small>" + esc(c.fecha ? "Tapa " + c.fecha.slice(0, 7) : "") + (c.began ? " \u00b7 serie de " + c.began : "") + "</small></div>";
+    }).join("") + '<div class="msg" style="padding:8px">' + (d.count > rs.length ? "Hay " + d.count + " resultados: sum\u00e1 el n\u00famero o el a\u00f1o para achicar. " : "") +
+      '<small>Datos de <a href="https://metron.cloud" target="_blank" rel="noopener">Metron</a> (CC BY-SA 4.0)</small></div>'
+      : '<div class="msg">No encontr\u00e9 nada en Metron con eso. Prob\u00e1 con el nombre de la serie tal cual (amazing spider-man) y el n\u00famero, sin el a\u00f1o.</div>';
   }
   function pcLink(c) { return "https://www.pricecharting.com/search-products?type=prices&q=" + encodeURIComponent((c[1] + " " + c[2]).trim()); }
   async function pintarComic(c) {
@@ -884,6 +903,7 @@
   });
   $("#res").addEventListener("click", function (e) {
     var t = e.target.closest(".t"); if (!t) return;
+    if (t.dataset.l === "cser") { var se = (S.comSer || [])[+t.dataset.i]; if (se) buscarComic("", se.id); return; }
     if (t.dataset.l === "comic") { if ((S.comRes || [])[+t.dataset.i]) showDetail(S.comRes[+t.dataset.i]); return; }
     if (t.dataset.l === "cn" && t.dataset.i !== undefined) { if (S.cnRes[+t.dataset.i]) showDetail(S.cnRes[+t.dataset.i]); return; }
     var c = S.idx[t.dataset.l].cards.filter(function (x) { return x[0] == t.dataset.pid; })[0]; if (c) showDetail(c);
