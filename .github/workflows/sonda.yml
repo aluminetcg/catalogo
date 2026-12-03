@@ -5,8 +5,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
+          curl -s -c j -b j -A "Mozilla/5.0" https://aluminetcg.com.ar/ -o /dev/null
           for q in "sun%20seed" "pikachu" "Sun%20Seed%20027%2F034%20Pok%C3%A9mon%20TCG%20Classic%20-%20Venusaur"; do
-            curl -s -A "Mozilla/5.0" "https://aluminetcg.com.ar/v4/search-product?query=$q" > r.json
+            curl -s -c j -b j -A "Mozilla/5.0" "https://aluminetcg.com.ar/v4/search-product?query=$q" > r.json
             python3 -c "
-          import json; d=json.load(open('r.json'))['suggestions']; print('n',len(d)); x=d[0]['data']; print(sorted(x.keys())); print(x.get('stock'))"
+          import json; d=json.load(open('r.json'))['suggestions'] if 'suggestions' in json.load(open('r.json')) else print(open('r.json').read()[:300]) or []; print('n',len(d)); x=d[0]['data'] if d else {}; print(sorted(x.keys())); print(x.get('stock'))"
             sleep 2; done
