@@ -125,11 +125,30 @@
       if (val == null) continue;
       var v = num(val);
       if (/env[ií]o/i.test(et) && v > 0) o.items.push({ d: "Envío", c: 1, p: v });
+      else if (/transf/i.test(et) && v) o.dtoTransf = (o.dtoTransf || 0) + Math.abs(v);
       else if (/descuento|cup[oó]n|bonif/i.test(et) && v) o.items.push({ d: et, c: 1, p: -Math.abs(v) });
     }
+    if (o.dtoTransf) repartir(o.items, o.dtoTransf);
     m = txt.match(/\bTotal\s*\n?\s*\$\s*([\d.]+,\d{2})/);
     o.total_pantalla = m ? num(m[1]) : 0;
     return o;
+  }
+
+  // El descuento por pagar con transferencia no va como l\u00ednea aparte: se reparte en el precio de los productos
+  // (no en el env\u00edo), as\u00ed la factura muestra el precio final de cada uno y el total queda igual a lo que se cobr\u00f3.
+  function repartir(items, dto) {
+    var prods = items.filter(function (it) { return it.p > 0 && it.d !== "Env\u00edo"; });
+    var base = prods.reduce(function (a, it) { return a + it.c * it.p; }, 0);
+    if (!base || dto >= base) return;
+    var meta = Math.round((base - dto) * 100), f = (base - dto) / base;
+    prods.forEach(function (it) { it.p = Math.round(it.p * f * 100) / 100; });
+    var dif = meta - Math.round(prods.reduce(function (a, it) { return a + it.c * it.p; }, 0) * 100);    // centavos que faltan o sobran por redondeo
+    if (!dif) return;
+    var uno = prods.filter(function (it) { return it.c === 1; })[0];
+    if (uno) { uno.p = Math.round(uno.p * 100 + dif) / 100; return; }
+    var it = prods[0];                       // todos con cantidad > 1: se separa una unidad para ajustar los centavos
+    it.c -= 1;
+    items.splice(items.indexOf(it) + 1, 0, { d: it.d, c: 1, p: Math.round(it.p * 100 + dif) / 100 });
   }
 
   // ------------------------------------------------------------------ pantalla principal
