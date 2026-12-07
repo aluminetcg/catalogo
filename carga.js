@@ -135,9 +135,9 @@
       if (S.sel === c && $("#fx").checked && !S.own) $("#big").src = S.foilUrl;
     } catch (e) { $("#fx").checked = false; $("#fotoinfo").textContent = "No pude aplicar el efecto foil: " + e.message; }
   }
-  // precio m\u00ednimo: $649 normal, $739 foil de Magic, $849 rare/mythic de Magic, $1389 holo o reverse holo de Pok\u00e9mon
+  // precio m\u00ednimo: $739 Pok\u00e9mon en ingl\u00e9s, $649 normal, $629 chinas (a mano), $739 foil de Magic, $849 rare/mythic de Magic, $1389 holo o reverse holo de Pok\u00e9mon
   function minimo(c, k, foil) {
-    if (c.L !== "mtg") return /holo/i.test(k || "") ? 1389 : 649;
+    if (c.L !== "mtg") return /holo/i.test(k || "") ? 1389 : c.L === "en" ? 739 : 649;
     var rare = /^(rare|mythic)/i.test(c[4] || "") ? 849 : 649;          // Rare y Mythic de Magic: $849
     return Math.max(rare, foil || /foil/i.test(k || "") ? 739 : 649);
   }
@@ -619,7 +619,7 @@
       '<label>T\u00edtulo del producto<input id="ti" maxlength="80"></label>' +
       '<label>Categor\u00eda<select id="ca">' + catOptions(cat, L) + "</select></label>" +
       (L === "comic" ? '<div><a class="sec" id="pc" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Ver precio en PriceCharting \u2197</a> <span class="hint">se abre en otra pesta\u00f1a</span></div>' : "") +
-      '<div class="row"><label>Precio $<input id="pr" type="number" min="1" step="1" placeholder="a mano"></label><label>Stock<input id="st" type="number" min="1" step="1" value="1"></label></div>' +
+      '<div class="row"><label>Precio $<input id="pr" type="number" min="1" step="1" placeholder="a mano"' + (L === "cn" ? ' value="629"' : "") + '></label><label>Stock<input id="st" type="number" min="1" step="1" value="1"></label></div>' +
       '<button class="go" id="add">Cargar nueva</button>' +
       '<div id="out"></div><div id="ex" class="hint">Buscando si ya la ten\u00e9s cargada\u2026</div>' +
       '<div class="log" id="log"></div>';
