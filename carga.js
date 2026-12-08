@@ -266,12 +266,12 @@
     S.names = Object.keys(cnt).map(function (n) { return { n: n, w: norm(n), k: cnt[n] }; });
     return S.names;
   }
-  // cartas gradeadas: son \u00fanicas, no se les suma stock, no se republican ni se usan sus fotos
+  // cartas gradeadas (solo por la categor\u00eda Gradeadas): son \u00fanicas, no se les suma stock, no se republican ni se usan sus fotos
   function esGradeada(p) {
     var ids = {};
     S.cats.forEach(function (c) { if (/gradead/i.test(c.path)) ids[c.id] = 1; });
     var cs = [p.idCategorias].concat(p.categorias_secundarias || [], (p.categorias || []).map(function (x) { return x && (x.idCategorias || x); }));
-    return cs.some(function (x) { return ids[x]; }) || /\b(psa|cgc|bgs|beckett|tag|ace)\s*\d|perfect 10|pristine 10|gem mint/i.test(p.p_nombre || "");
+    return cs.some(function (x) { return ids[x]; });
   }
   function cnKey(c) { var t = String(c[2]).split("/")[1]; return "cn|" + (t ? "/" + nnum(t) : "promo"); }
   // chino solo con n\u00famero: busca ese n\u00famero en la tienda y muestra lo que ya ten\u00e9s cargado
