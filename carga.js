@@ -333,6 +333,7 @@
     var idx = STK && STK[c.L]; if (!idx) return null;
     var nm = norm(cardName(c[1]).replace(/\(.*?\)/g, "")); if (!nm) return null;
     var hits = (idx[c.dex ? "" : nnum(c[2])] || []).filter(function (x) {
+      if (c.dex && (" " + x[0] + " ").indexOf(" no " + c[2].slice(3) + " ") < 0 && x[0].indexOf(norm(setName(setOf(c)))) < 0) return false;    // japonesa vieja: mismo No. o mismo set
       return (" " + x[0] + " ").indexOf(" " + nm + " ") >= 0 && (c.L !== "mv" || x[0].indexOf(norm(setName(setOf(c))).split(" ").slice(-2).join(" ")) >= 0);
     });
     if (!hits.length && c.L === "mtg") {      // publicaciones viejas de Magic sin número
@@ -737,8 +738,9 @@
       var num = nnum(c[2]);
       // n\u00famero con total (143/128): tiene que coincidir entero. Promos sin total (MEP099, SVP012, 099): alcanza con el n\u00famero
       var dig = (String(c[2]).split("/")[0].match(/\d+/g) || [""]).pop().replace(/^0+/, "");
-      var hits = (list || []).filter(function (p) { return norm(p.p_nombre).split(" ").some(function (w) {
-        if (!String(c[2]).trim() || c.dex) return true;         // japonesas viejas sin n\u00famero de carta: alcanza con el nombre
+      // japonesas viejas sin n\u00famero de carta: el t\u00edtulo tiene que traer el "No.111" o el nombre del set (si no, cuenta todas las Rhyhorn)
+      var sinNro = !String(c[2]).trim() || c.dex, setN = sinNro ? norm(setName(setOf(c))) : "";
+      var hits = (list || []).filter(function (p) { var tn = " " + norm(p.p_nombre) + " "; return sinNro ? (c.dex && tn.indexOf(" no " + c[2].slice(3) + " ") >= 0) || (setN && tn.indexOf(" " + setN + " ") >= 0) : tn.split(" ").some(function (w) {
         if (num.indexOf("/") > 0) return w.indexOf("/") > 0 && nnum(w) === num;
         var m = w.match(/^[a-z]*0*(\d+)[a-z]*$/); return !!dig && !!m && m[1] === dig;
       }); });
