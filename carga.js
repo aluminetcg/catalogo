@@ -599,7 +599,11 @@
     var pk = $("#pk") ? $("#pk").value : "";
     var holo = /^holo ?foil$/i.test(pk) && !/holo/i.test(c[4] || "") ? "HOLO" : /^reverse holo ?foil$/i.test(pk) && !/reverse/i.test(c[4] || "") ? "Reverse Holo" : "";    // "Klinklang 067/086 HOLO SV11W White Flare"
     var jap = c.L === "jp" && (c.dex || !String(c[2] || "").trim()) && !/\bjap/i.test(set) ? "JAP" : "";     // japonesas vintage: "Spearow No.021 JUNGLE JAP"
-    return [cardName(c[1]), BASICAS[c[4]] ? "" : c[4], c[2], holo, set, jap].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);
+    // vintage: la edici\u00f3n elegida en el precio va al t\u00edtulo ("Charmander 50/82 1st Edition Team Rocket"), salvo que el set ya la diga
+    var ed = /1st edition/i.test(pk) ? "1st Edition" : /unlimited/i.test(pk) ? "Unlimited" : "";
+    if (ed && new RegExp(ed, "i").test(set + " " + c[1])) ed = "";
+    if (!holo && ed && /holo/i.test(pk) && !/holo/i.test(c[4] || "") && !/holo/i.test(c[1])) ed += " Holo";
+    return [cardName(c[1]), BASICAS[c[4]] ? "" : c[4], c[2], holo, ed, set, jap].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);
   }
   function catOptions(sel, L) {
     var rootRe = ROOTS[L], f = MAN[L] ? "path" : "root";
