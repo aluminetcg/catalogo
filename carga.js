@@ -834,7 +834,7 @@
     if (!(price > 0) && !reemplaza) return say("err", "Pon\u00e9 un precio.");
     if (!(stock > 0) && !(reemplaza && stock === 0)) return say("err", "Pon\u00e9 el stock (1 o m\u00e1s).");
     lock(true);
-    var nuevas = stock;           // las que agreg\u00e1s ahora (al republicar se le suma el stock que ya ten\u00eda)
+    var nuevas = stock, ajuste = 0;   // las que agreg\u00e1s ahora (al republicar se le suma el stock que ya ten\u00eda) y la diferencia de precio del stock viejo
     var reemplazada = false, nota = "", vieja = [];
     if (MAN[c.L] && !S.own && c[6] && c[6].indexOf(CDN) === 0 && $("#uf") && $("#uf").checked) vieja = [c[6].slice(CDN.length)];   // foto de tu publicaci\u00f3n anterior
     if (reemplaza) {                   // datos frescos de la publicaci\u00f3n vieja: stock, precio y fotos
@@ -843,6 +843,7 @@
         if ((vp.stock || []).length !== 1 || vs.s_ilimitado) throw new Error("Ese producto tiene variantes o stock ilimitado; republicalo desde el panel.");
         stock += +vs.s_cantidad || 0;
         if (!($("#np") && $("#np").checked)) price = Math.round(+vs.s_precio || +vp.p_precio || price);
+        else if (+vs.s_precio > 0 && price > 0) ajuste = (+vs.s_cantidad || 0) * (price - Math.round(+vs.s_precio));   // cambiaste el precio de lo que ya ten\u00edas
         if (!S.own && $("#vf") && $("#vf").checked) vieja = (vp.imagenes || []).map(function (i) { return i.i_link; }).filter(Boolean);
       } catch (e) { lock(false); return say("err", "No se pudo republicar: " + esc(e.message)); }
       if (!(stock > 0)) { lock(false); return say("err", "Pon\u00e9 el stock (1 o m\u00e1s)."); }
@@ -901,7 +902,7 @@
       ls.set("cats", S.catMap);
       var id = prod && (prod.idProductos || (prod.producto && prod.producto.idProductos));
       S.log.unshift({ t: title, s: stock, p: price, id: id, nuevo: true, re: !!reemplaza });
-      contar(nuevas, price * nuevas);      // el contador suma solo las unidades que agregaste ahora (lo que vale el lote que est\u00e1s cargando)
+      contar(nuevas, price * nuevas + ajuste);      // el contador suma solo las unidades que agregaste ahora (lo que vale el lote que est\u00e1s cargando)
       say("ok", "Listo: <b>" + esc(title) + "</b> " + (reemplaza ? "publicada de nuevo" : "cargada") + " con stock " + stock + " a " + money(price) + "." + borrada + nota + (id ? ' <a target="_blank" href="/productos/editar/' + id + '">Ver en el panel</a>' : ""));
       renderLog(); existentes(c);
       $("#q").focus(); $("#q").select();
@@ -933,7 +934,8 @@
         s_producto_digital_link: s.s_producto_digital_link || "", s_producto_digital_plazo: s.s_producto_digital_plazo || "", s_producto_digital_observacion: s.s_producto_digital_observacion || ""
       } });
       S.log.unshift({ t: p.p_nombre, s: n, p: precio, id: id, nuevo: false, total: total });
-      contar(n, (Number(precio) || 0) * n);
+      // si le cambiaste el precio, el stock que ya ten\u00edas tambi\u00e9n cambia de valor: se descuenta (o suma) esa diferencia
+      contar(n, (Number(precio) || 0) * n + (setPrice ? (+s.s_cantidad || 0) * ((Number(precio) || 0) - (Number(s.s_precio) || 0)) : 0));
       say("ok", "Listo: <b>" + esc(p.p_nombre) + "</b> ahora tiene stock " + total + (setPrice ? " y precio " + money(precio) : "") + ".");
       renderLog(); existentes(c);
       $("#q").focus(); $("#q").select();
