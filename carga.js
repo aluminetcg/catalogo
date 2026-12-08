@@ -353,9 +353,22 @@
     }
     var L = searchLangs().filter(function (l) { return S.idx[l]; }); if (!L.length) return;
     var toks = norm($("#q").value).split(" ").filter(Boolean);
+    // "japanese", "ingles", "chino"… en la b\u00fasqueda: filtran el idioma en vez de buscarse como palabra
+    var IDI = { japanese: "jp", japones: "jp", japonesa: "jp", jap: "jp", jp: "jp", japan: "jp", english: "en", ingles: "en", ing: "en", chinese: "cn", chino: "cn", china: "cn", chi: "cn" };
+    var soloL = toks.map(function (t) { return IDI[t]; }).filter(Boolean);
+    if (soloL.length && L.length > 1) {
+      var L2 = L.filter(function (l) { return soloL.indexOf(l) >= 0; });
+      if (L2.length) { L = L2; toks = toks.filter(function (t) { return !IDI[t]; }); }
+    }
     if (!toks.length) { $("#res").innerHTML = '<div class="msg">Escrib\u00ed el n\u00famero de la carta (por ejemplo 143/128) o parte del nombre.</div>'; return; }
     var nums = toks.filter(function (t) { return /\d/.test(t); }), names = toks.filter(function (t) { return !/\d/.test(t); });
     var out = [], parciales = [];
+    // si las palabras son el nombre de un set (sin n\u00famero), se muestra el set entero ordenado por n\u00famero
+    var setsOk = {}, modoSet = false;
+    if (names.length && !nums.length) L.forEach(function (l) {
+      var d = S.idx[l]; setsOk[l] = {};
+      d.sets.forEach(function (st, si) { var sn = norm(st[0] + " " + (st[2] || "")); if (names.every(function (w) { return sn.indexOf(w) >= 0; })) { setsOk[l][si] = 1; modoSet = true; } });
+    });
     for (var li = 0; li < L.length; li++) {
     var d = S.idx[L[li]], lim = out.length + 80;
     for (var i = 0; i < d.cards.length && out.length < lim; i++) {
@@ -368,8 +381,15 @@
         } else ok = c.n.split("/")[0] === t || c.s.split(" ").indexOf(nums[a]) >= 0 || c.w.split(" ").indexOf(nums[a]) >= 0;
       }
       for (var b = 0; b < names.length && ok; b++) ok = c.w.indexOf(names[b]) >= 0 || c.s.indexOf(names[b]) >= 0;
-      if (ok) (parcial ? parciales : out).push(c);
+      if (ok && !(modoSet && setsOk[c.L][c[3]])) (parcial ? parciales : out).push(c);
     }
+    }
+    var delSet = [];
+    if (modoSet) L.forEach(function (l) { S.idx[l].cards.forEach(function (c) { if (setsOk[l][c[3]] && delSet.length < 2000) delSet.push(c); }); });
+    if (modoSet) {     // primero el set entero (por set y n\u00famero), despu\u00e9s las cartas de otros sets que coinciden por nombre
+      var nro = function (c) { return parseInt(c.n, 10) || 0; };
+      delSet.sort(function (a, b) { return (a.L < b.L ? -1 : a.L > b.L ? 1 : 0) || a[3] - b[3] || nro(a) - nro(b) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0); });
+      out = delSet.concat(out);
     }
     out = out.concat(parciales.slice(0, 120));
     if (S.lang === "cn" && !out.length) return searchCn();
