@@ -598,7 +598,8 @@
     }
     var pk = $("#pk") ? $("#pk").value : "";
     var holo = /^holo ?foil$/i.test(pk) && !/holo/i.test(c[4] || "") ? "HOLO" : /^reverse holo ?foil$/i.test(pk) && !/reverse/i.test(c[4] || "") ? "Reverse Holo" : "";    // "Klinklang 067/086 HOLO SV11W White Flare"
-    return [cardName(c[1]), BASICAS[c[4]] ? "" : c[4], c[2], holo, set].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);
+    var jap = c.L === "jp" && (c.dex || !String(c[2] || "").trim()) && !/\bjap/i.test(set) ? "JAP" : "";     // japonesas vintage: "Spearow No.021 JUNGLE JAP"
+    return [cardName(c[1]), BASICAS[c[4]] ? "" : c[4], c[2], holo, set, jap].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);
   }
   function catOptions(sel, L) {
     var rootRe = ROOTS[L], f = MAN[L] ? "path" : "root";
