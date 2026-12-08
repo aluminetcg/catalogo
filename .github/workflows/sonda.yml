@@ -1,0 +1,14 @@
+name: sonda (temporal)
+on: workflow_dispatch
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: python
+        run: |
+          import requests
+          d = requests.get("https://aluminetcg.github.io/catalogo/data/singles/jp.json").json()
+          for i, s in enumerate(d["sets"]):
+              if "rocket" in s[0].lower(): print(i, s, sum(1 for c in d["cards"] if c[3] == i))
+          print([c[:5] for c in d["cards"] if "charmeleon" in c[1].lower()][:10])
+          print("sin numero:", sum(1 for c in d["cards"] if not c[2]))
