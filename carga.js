@@ -11,8 +11,8 @@
   var AUTH = "https://auth0.empretienda.com", CID = "Kzsbi2SzTmTYF5tZnKOPN63wYpaDACMV";
   var IMG = function (pid, size) { return "https://tcgplayer-cdn.tcgplayer.com/product/" + pid + "_in_" + size + "x" + size + ".jpg"; };
   var BASICAS = { "": 1, "Common": 1, "Uncommon": 1, "Rare": 1, "C": 1, "U": 1, "R": 1 };
-  var ROOTS = { en: /ingl/i, jp: /jap/i, cn: /chin/i, mtg: /mtg|magic/i, mv: /marvel|\bdc\b/i, comic: /c[o\u00f3]mic/i };
-  var MAN = { cn: 1, mv: 1, comic: 1 };          // bases armadas a mano: sin foto ni precio de referencia
+  var ROOTS = { en: /ingl/i, jp: /jap/i, cn: /chin/i, mtg: /mtg|magic/i, mv: /marvel|\bdc\b/i, comic: /c[o\u00f3]mic/i, cdd: /carddass|vintage|japo/i };
+  var MAN = { cn: 1, mv: 1, comic: 1, cdd: 1 };          // bases armadas a mano: sin foto ni precio de referencia
   var RZ = ["", "AR", "SAR", "SR", "UR", "CHR", "CSR", "HR", "RR", "RRR", "Holo", "Reverse", "Masterball Reverse", "Pokeball Reverse", "Promo"];
   var CDN = "https://d22fxaf9t8d39k.cloudfront.net/";
 
@@ -196,7 +196,7 @@
     '</style>' +
     '<div class="wrap"><header>' +
     '<b>ALUMINE<span>TCG</span> \u00b7 carga r\u00e1pida</b>' +
-    '<select id="lang"><option value="all">Pok\u00e9mon Ingl\u00e9s + Japon\u00e9s + Chino</option><option value="en">Pok\u00e9mon Ingl\u00e9s</option><option value="jp">Pok\u00e9mon Japon\u00e9s</option><option value="cn">Pok\u00e9mon Chino (a mano)</option><option value="mtg">Magic</option><option value="mv">Marvel y DC vintage (a mano)</option><option value="comic">C\u00f3mics en ingl\u00e9s (Metron)</option></select>' +
+    '<select id="lang"><option value="all">Pok\u00e9mon Ingl\u00e9s + Japon\u00e9s + Chino</option><option value="en">Pok\u00e9mon Ingl\u00e9s</option><option value="jp">Pok\u00e9mon Japon\u00e9s</option><option value="cn">Pok\u00e9mon Chino (a mano)</option><option value="mtg">Magic</option><option value="mv">Marvel y DC vintage (a mano)</option><option value="comic">C\u00f3mics en ingl\u00e9s (Metron)</option><option value="cdd">Pok\u00e9mon Carddass (a mano)</option></select>' +
     '<input id="q" type="search" placeholder="N\u00famero y/o nombre: 143/128, kommo-o 143, charizard 151\u2026" autocomplete="off">' +
     '<label>Precio = TCG \u00d7 d\u00f3lar \u00d7 <input id="mult" type="number" step="0.05" min="0.1"></label>' +
     '<label id="dolar"></label>' +
@@ -210,7 +210,7 @@
   // ------------------------------------------------------------------ datos
   async function loadIndex(lang, quiet) {
     if (S.idx[lang]) return S.idx[lang];
-    if (lang === "comic") return (S.idx.comic = { sets: [], cards: [] });      // los c\u00f3mics se buscan en vivo en Metron
+    if (lang === "comic" || lang === "cdd") return (S.idx[lang] = { sets: [], cards: [] });      // c\u00f3mics: Metron en vivo; Carddass: a mano      // los c\u00f3mics se buscan en vivo en Metron
     if (!quiet) $("#res").innerHTML = '<div class="msg">Cargando la base de cartas\u2026</div>';
     var d = await fetch(PAGES + "data/singles/" + lang + ".json?t=" + Math.floor(Date.now() / 36e5)).then(function (r) { if (!r.ok && MAN[lang]) return { sets: [], cards: [] }; if (!r.ok) throw new Error("No encontr\u00e9 la base de cartas (" + r.status + ")"); return r.json(); });
     // japonesas viejas sin n\u00famero de carta: traen el "No.005" de la Pok\u00e9dex, que se busca como n\u00famero
@@ -359,6 +359,7 @@
   }
   function search() {
     if (S.lang === "comic") return searchComic();
+    if (S.lang === "cdd") return searchCdd();
     if (searchLangs().indexOf("cn") >= 0 && !S.idx.jp && !S.refCargando) {     // para las fotos de referencia de las chinas
       S.refCargando = 1;
       loadIndex("jp", true).then(function () { return loadIndex("en", true); }).then(function () { S.refIdx = null; search(); })["catch"](function () {});
@@ -554,7 +555,23 @@
     var q = S.comQ; if (!q || !q.serie) return "";
     return '<div class="t" data-l="cman"><div class="ph">\u270e</div><b>Cargar a mano: ' + esc(q.serie + (q.num ? " #" + q.num : "")) + "</b><small>sin ficha de Metron</small></div>";
   }
-  function pcLink(c) { return "https://www.pricecharting.com/search-products?type=prices&q=" + encodeURIComponent((c[1] + " " + c[2]).trim()); }
+  // ---- Carddass de Bandai (1996/1997): no est\u00e1n en TCGplayer. Se cargan a mano y el precio se mira en PriceCharting.
+  function searchCdd() {
+    var toks = $("#q").value.replace(/[#.]/g, " ").split(/\s+/).filter(Boolean), num = "", year = "", prism = false, nom = [];
+    toks.forEach(function (t) {
+      if (/^(199[67])$/.test(t)) year = t;
+      else if (/^prism/i.test(t)) prism = true;
+      else if (/^(file|no|nro|carddass)$/i.test(t)) return;
+      else if (!num && /^\d{1,3}$/.test(t)) num = String(+t);
+      else nom.push(t.charAt(0).toUpperCase() + t.slice(1));
+    });
+    if (!nom.length && !num) { $("#res").innerHTML = '<div class="msg">Escrib\u00ed el nombre en ingl\u00e9s y el n\u00famero de FILE: scyther 123, pikachu 25 prism, charizard 6 1996\u2026</div>'; return; }
+    var c = ["cdd", nom.join(" "), num, 0, "", {}]; c.L = "cdd"; c.year = year || "1997"; c.prism = prism; S.cddC = c;
+    $("#res").innerHTML = '<div class="t" data-l="cdd"><div class="ph">\u270e</div><b>Cargar: ' + esc(titleFor(c, "")) + "</b><small>Carddass a mano \u00b7 precio en PriceCharting</small></div>" +
+      '<div class="msg" style="padding:8px;text-align:left">Prism: las de fondo brillante (1997). Si no pon\u00e9s el a\u00f1o, va 1997; las de 1996 son las verdes y rojas sin brillo.</div>';
+  }
+  function pcLink(c) {
+    if (c.L === "cdd") return "https://www.pricecharting.com/search-products?type=prices&q=" + encodeURIComponent((c[1] + " " + c[2] + (c.prism ? " prism" : "") + " carddass " + (c.year || "")).trim()); return "https://www.pricecharting.com/search-products?type=prices&q=" + encodeURIComponent((c[1] + " " + c[2]).trim()); }
   async function pintarComic(c) {
     var box = $("#refs"); if (!box) return;
     box.innerHTML = (c.ref ? '<div class="hint">Tapa de referencia (Metron): <b>no se sube a la tienda</b>, us\u00e1 tu foto.</div><div class="refs"><img src="' + esc(c.ref) + '" alt=""></div>' : "") + '<div class="hint">Buscando la ficha\u2026</div>';
@@ -588,6 +605,7 @@
   // ------------------------------------------------------------------ detalle
   function titleFor(c, catId) {
     var cat = S.cats.filter(function (x) { return x.id == catId; })[0];
+    if (c.L === "cdd") return [c[1], c[2] && "File No." + c[2], c.prism && "Prism", "Carddass", c.year, "JAP"].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);   // "Scyther File No.123 Prism Carddass 1997 JAP"
     if (c.L === "comic") return [c[1], c[2] && "#" + c[2], c.variant, c.year && "(" + c.year + ")"].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);    // "Amazing Spider-Man #300 (1988)"
     if (c.L === "mv") return [setOf(c) + " #" + c[2], "-", c[1]].join(" ").replace(/\s+/g, " ").slice(0, 80);   // "1990 Impel Marvel Universe #19 - Mister Fantastic"
     var set = cat ? cat.name : c.L === "cn" ? "" : setName(setOf(c));
@@ -655,12 +673,13 @@
       '<button class="sec" id="rmown" hidden>Sacar la foto</button><span id="fotoinfo"></span></div>' +
       '<div class="xs"><div id="xs"></div><label class="sec mas">+ M\u00e1s fotos<input id="xf" type="file" accept="image/*" multiple hidden></label></div>' +
       (c[6] ? '<label style="flex-direction:row;align-items:center;gap:6px"><input id="uf" type="checkbox" checked style="width:auto"> Usar la foto de tu publicaci\u00f3n anterior de esta carta</label>' : "") +
-      '<div class="row"><label>' + (L === "comic" ? "Serie" : "Nombre") + '<input id="nm"></label>' + (L === "comic" ? '<label style="flex:0 0 90px">N\u00famero<input id="nu"></label>' : "") + '<label' + (L === "cn" ? "" : " hidden") + '>Rareza<select id="rz">' + rzs.map(function (r) { return '<option value="' + esc(r) + '"' + (r === c[4] ? " selected" : "") + ">" + esc(r || "(ninguna)") + "</option>"; }).join("") + "</select></label></div>" +
+      '<div class="row"><label>' + (L === "comic" ? "Serie" : "Nombre") + '<input id="nm"></label>' + (L === "comic" || L === "cdd" ? '<label style="flex:0 0 90px">' + (L === "cdd" ? "File No." : "N\u00famero") + '<input id="nu"></label>' : "") + '<label' + (L === "cn" ? "" : " hidden") + '>Rareza<select id="rz">' + rzs.map(function (r) { return '<option value="' + esc(r) + '"' + (r === c[4] ? " selected" : "") + ">" + esc(r || "(ninguna)") + "</option>"; }).join("") + "</select></label></div>" +
       (setFull ? '<div class="hint">De tu base ' + (L === "cn" ? "china" : "Marvel y DC") + ": " + esc(setFull) + " #" + esc(c[2]) + "</div>" : "") +
       (L === "comic" ? '<label id="vrl" hidden>Variante<select id="vr"></select></label>' : "") +
+      (L === "cdd" ? '<div class="row"><label>A\u00f1o<select id="an"><option>1997</option><option>1996</option></select></label><label style="flex-direction:row;align-items:center;gap:6px"><input id="pz" type="checkbox" style="width:auto"> Prism (brillante)</label></div>' : "") +
       '<label>T\u00edtulo del producto<input id="ti" maxlength="80"></label>' +
       '<label>Categor\u00eda<select id="ca">' + catOptions(cat, L) + "</select></label>" +
-      (L === "comic" ? '<div><a class="sec" id="pc" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Ver precio en PriceCharting \u2197</a> <span class="hint">se abre en otra pesta\u00f1a</span></div>' : "") +
+      (L === "comic" || L === "cdd" ? '<div><a class="sec" id="pc" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Ver precio en PriceCharting \u2197</a> <span class="hint">se abre en otra pesta\u00f1a</span></div>' : "") +
       '<div class="row"><label>Precio $<input id="pr" type="number" min="1" step="1" placeholder="a mano"' + (L === "cn" ? ' value="629"' : "") + '></label><label>Stock<input id="st" type="number" min="1" step="1" value="1"></label></div>' +
       '<button class="go" id="add">Cargar nueva</button>' +
       '<div id="out"></div><div id="ex" class="hint">Buscando si ya la ten\u00e9s cargada\u2026</div>' +
@@ -669,10 +688,16 @@
     $("#ti").value = titleFor(c, cat);
     if (c[6]) { $("#big").src = c[6]; $("#big").hidden = false; $("#nof").hidden = true; $("#fotoinfo").textContent = "Foto de una publicaci\u00f3n tuya de esta carta."; }
     var te;
-    if (L === "comic") {
+    if (L === "cdd") {
+      $("#an").value = c.year || "1997"; $("#pz").checked = !!c.prism;
+      var rehacer = function () { $("#ti").value = titleFor(c, $("#ca").value); $("#pc").href = pcLink(c); };
+      $("#an").onchange = function () { c.year = this.value; rehacer(); };
+      $("#pz").onchange = function () { c.prism = this.checked; rehacer(); };
+    }
+    if (L === "comic" || L === "cdd") {
       $("#nu").value = c[2]; $("#pc").href = pcLink(c);
       $("#nu").oninput = function () { c[2] = this.value.replace(/#/g, "").trim(); $("#ti").value = titleFor(c, $("#ca").value); $("#pc").href = pcLink(c); };
-      $("#vr").onchange = function () { c.variant = this.value; $("#ti").value = titleFor(c, $("#ca").value); };
+      if ($("#vr")) $("#vr").onchange = function () { c.variant = this.value; $("#ti").value = titleFor(c, $("#ca").value); };
     }
     $("#nm").oninput = function () { c[1] = this.value.trim(); $("#ti").value = titleFor(c, $("#ca").value); if ($("#pc")) $("#pc").href = pcLink(c); clearTimeout(te); te = setTimeout(function () { $("#ex").innerHTML = "Buscando si ya la ten\u00e9s cargada\u2026"; existentes(c); }, 500); };
     $("#rz").onchange = function () { c[4] = this.value; $("#ti").value = titleFor(c, $("#ca").value); };
@@ -994,13 +1019,14 @@
   });
   $("#res").addEventListener("click", function (e) {
     var t = e.target.closest(".t"); if (!t) return;
+    if (t.dataset.l === "cdd") { if (S.cddC) showDetail(S.cddC); return; }
     if (t.dataset.l === "cman") { var mq = S.comQ, mc = ["mtman", mq.serie, mq.num, 0, "", {}]; mc.L = "comic"; mc.year = mq.year; showDetail(mc); return; }
     if (t.dataset.l === "cser") { var se = (S.comSer || [])[+t.dataset.i]; if (se) buscarComic("", se.id); return; }
     if (t.dataset.l === "comic") { if ((S.comRes || [])[+t.dataset.i]) showDetail(S.comRes[+t.dataset.i]); return; }
     if (t.dataset.l === "cn" && t.dataset.i !== undefined) { if (S.cnRes[+t.dataset.i]) showDetail(S.cnRes[+t.dataset.i]); return; }
     var c = S.idx[t.dataset.l].cards.filter(function (x) { return x[0] == t.dataset.pid; })[0]; if (c) showDetail(c);
   });
-  $("#lang").onchange = async function () { S.lang = this.value; $("#q").placeholder = S.lang === "comic" ? "Serie y n\u00famero: amazing spider-man 300, x-men 1 1991\u2026" : "N\u00famero y/o nombre: 143/128, kommo-o 143, charizard 151\u2026"; ls.set("lang", S.lang); S.sel = null; try { await loadAll(); search(); } catch (e) { $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; } };
+  $("#lang").onchange = async function () { S.lang = this.value; $("#q").placeholder = S.lang === "cdd" ? "Nombre en ingl\u00e9s y File No.: scyther 123 prism\u2026" : S.lang === "comic" ? "Serie y n\u00famero: amazing spider-man 300, x-men 1 1991\u2026" : "N\u00famero y/o nombre: 143/128, kommo-o 143, charizard 151\u2026"; ls.set("lang", S.lang); S.sel = null; try { await loadAll(); search(); } catch (e) { $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; } };
   pintarCnt();
   $("#mult").onchange = function () { S.mult = Math.max(0.1, +this.value || 1); ls.set("mult", S.mult); if (S.sel && $("#pk")) $("#pk").onchange(); };
 
@@ -1015,6 +1041,7 @@
       S.cats = flatCats(await api("/categoria"), [], []);
       await loadAll();
       if (S.lang === "comic") { $("#q").placeholder = "Serie y n\u00famero: amazing spider-man 300, x-men 1 1991\u2026"; searchComic(); }
+      else if (S.lang === "cdd") { $("#q").placeholder = "Nombre en ingl\u00e9s y File No.: scyther 123 prism\u2026"; searchCdd(); }
       else $("#res").innerHTML = '<div class="msg">Escrib\u00ed el n\u00famero de la carta (por ejemplo 143/128) o parte del nombre.</div>';
       $("#q").focus();
     } catch (e) { $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; }
