@@ -363,7 +363,10 @@
       loadIndex("jp", true).then(function () { return loadIndex("en", true); }).then(function () { S.refIdx = null; search(); })["catch"](function () {});
     }
     var L = searchLangs().filter(function (l) { return S.idx[l]; }); if (!L.length) return;
-    var toks = norm($("#q").value).split(" ").filter(Boolean);
+    // "no.048" (pegado, como viene en la carta): solo las japonesas viejas con ese n\u00famero de Pok\u00e9dex
+    var qv = $("#q").value, mDex = qv.match(/(?:^|\s)no\.0*(\d{1,4})(?=\s|$)/i), dexN = mDex ? mDex[1] : "";
+    if (dexN) { qv = qv.replace(mDex[0], " "); L = L.filter(function (l) { return l === "jp"; }); if (!L.length) { $("#res").innerHTML = '<div class="msg">El n\u00famero de Pok\u00e9dex (No.048) es de las japonesas viejas: eleg\u00ed Pok\u00e9mon Japon\u00e9s o Ingl\u00e9s + Japon\u00e9s + Chino.</div>'; return; } }
+    var toks = norm(qv).split(" ").filter(Boolean);
     // "japanese", "ingles", "chino"… en la b\u00fasqueda: filtran el idioma en vez de buscarse como palabra
     var IDI = { japanese: "jp", japones: "jp", japonesa: "jp", jap: "jp", jp: "jp", japan: "jp", english: "en", ingles: "en", ing: "en", chinese: "cn", chino: "cn", china: "cn", chi: "cn" };
     var soloL = toks.map(function (t) { return IDI[t]; }).filter(Boolean);
@@ -371,21 +374,21 @@
       var L2 = L.filter(function (l) { return soloL.indexOf(l) >= 0; });
       if (L2.length) { L = L2; toks = toks.filter(function (t) { return !IDI[t]; }); }
     }
-    if (!toks.length) { $("#res").innerHTML = '<div class="msg">Escrib\u00ed el n\u00famero de la carta (por ejemplo 143/128) o parte del nombre.</div>'; return; }
+    if (!toks.length && !dexN) { $("#res").innerHTML = '<div class="msg">Escrib\u00ed el n\u00famero de la carta (por ejemplo 143/128) o parte del nombre.</div>'; return; }
     if (toks.some(function (t) { return /\d/.test(t); })) toks = toks.filter(function (t) { return !/^(no|nro|n|num)$/.test(t); });     // "no.048", "nro 48"
     toks = toks.map(function (t) { var m = t.match(/^(?:no|nro)(\d+)$/); return m ? m[1] : t; });                                          // "no048"
     var nums = toks.filter(function (t) { return /\d/.test(t); }), names = toks.filter(function (t) { return !/\d/.test(t); });
     var out = [], parciales = [];
     // si las palabras son el nombre de un set (sin n\u00famero), se muestra el set entero ordenado por n\u00famero
     var setsOk = {}, modoSet = false;
-    if (names.length && !nums.length) L.forEach(function (l) {
+    if (names.length && !nums.length && !dexN) L.forEach(function (l) {
       var d = S.idx[l]; setsOk[l] = {};
       d.sets.forEach(function (st, si) { var sn = norm(st[0] + " " + (st[2] || "")); if (names.every(function (w) { return sn.indexOf(w) >= 0; })) { setsOk[l][si] = 1; modoSet = true; } });
     });
     for (var li = 0; li < L.length; li++) {
     var d = S.idx[L[li]], lim = out.length + 80;
     for (var i = 0; i < d.cards.length && out.length < lim; i++) {
-      var c = d.cards[i], ok = true, parcial = false;
+      var c = d.cards[i], ok = !dexN || (c.dex && c.n === dexN), parcial = false;
       for (var a = 0; a < nums.length && ok; a++) {
         var t = nnum(nums[a]);
         if (t.indexOf("/") >= 0) {       // 133/19 también encuentra 133/192, 133/198… (el número completo va primero)
@@ -407,7 +410,7 @@
     out = out.concat(parciales.slice(0, 120));
     if (S.lang === "cn" && !out.length) return searchCn();
     if (S.lang === "mv" && !out.length) { $("#res").innerHTML = '<div class="msg">No est\u00e1 en la base de Marvel y DC. Si es de un set que todav\u00eda no cargamos, pasame la lista del set.</div>'; return; }
-    var cnHtml = S.lang === "all" || S.lang === "cn" ? searchCn(true) || "" : "";
+    var cnHtml = !dexN && (S.lang === "all" || S.lang === "cn") ? searchCn(true) || "" : "";
     if (cnHtml) cnHtml = '<div class="msg" style="padding:8px 0 0;text-align:left">Chino a mano (si no est\u00e1 en la base):</div>' + cnHtml;
     cargarStock();
     S.tiles = out;
