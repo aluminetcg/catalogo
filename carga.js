@@ -213,7 +213,8 @@
     if (lang === "comic") return (S.idx.comic = { sets: [], cards: [] });      // los c\u00f3mics se buscan en vivo en Metron
     if (!quiet) $("#res").innerHTML = '<div class="msg">Cargando la base de cartas\u2026</div>';
     var d = await fetch(PAGES + "data/singles/" + lang + ".json?t=" + Math.floor(Date.now() / 36e5)).then(function (r) { if (!r.ok && MAN[lang]) return { sets: [], cards: [] }; if (!r.ok) throw new Error("No encontr\u00e9 la base de cartas (" + r.status + ")"); return r.json(); });
-    d.cards.forEach(function (c) { c.L = lang; c.n = nnum(c[2]); c.w = norm(cardName(c[1])); c.s = norm(d.sets[c[3]][0] + " " + (d.sets[c[3]][2] || "")); });   // incluye la sigla del set (cmm, mh3, sv3pt5...)
+    // japonesas viejas sin n\u00famero de carta: traen el "No.005" de la Pok\u00e9dex, que se busca como n\u00famero
+    d.cards.forEach(function (c) { c.L = lang; c.dex = /^No\.\d+$/.test(c[2] || ""); c.n = nnum(c.dex ? c[2].slice(3) : c[2]); c.w = norm(cardName(c[1])); c.s = norm(d.sets[c[3]][0] + " " + (d.sets[c[3]][2] || "")); });   // incluye la sigla del set (cmm, mh3, sv3pt5...)
     if (lang === "mtg") {      // nombres en español (MTGJSON): "rayo" encuentra Lightning Bolt
       var ES = await fetch(PAGES + "data/singles/mtg_es.json?t=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.ok ? r.json() : {}; })["catch"](function () { return {}; });
       d.cards.forEach(function (c) {
@@ -331,7 +332,7 @@
     if (STKlive[c[0]]) return STKlive[c[0]];
     var idx = STK && STK[c.L]; if (!idx) return null;
     var nm = norm(cardName(c[1]).replace(/\(.*?\)/g, "")); if (!nm) return null;
-    var hits = (idx[nnum(c[2])] || []).filter(function (x) {
+    var hits = (idx[c.dex ? "" : nnum(c[2])] || []).filter(function (x) {
       return (" " + x[0] + " ").indexOf(" " + nm + " ") >= 0 && (c.L !== "mv" || x[0].indexOf(norm(setName(setOf(c))).split(" ").slice(-2).join(" ")) >= 0);
     });
     if (!hits.length && c.L === "mtg") {      // publicaciones viejas de Magic sin número
@@ -371,6 +372,8 @@
       if (L2.length) { L = L2; toks = toks.filter(function (t) { return !IDI[t]; }); }
     }
     if (!toks.length) { $("#res").innerHTML = '<div class="msg">Escrib\u00ed el n\u00famero de la carta (por ejemplo 143/128) o parte del nombre.</div>'; return; }
+    if (toks.some(function (t) { return /\d/.test(t); })) toks = toks.filter(function (t) { return !/^(no|nro|n|num)$/.test(t); });     // "no.048", "nro 48"
+    toks = toks.map(function (t) { var m = t.match(/^(?:no|nro)(\d+)$/); return m ? m[1] : t; });                                          // "no048"
     var nums = toks.filter(function (t) { return /\d/.test(t); }), names = toks.filter(function (t) { return !/\d/.test(t); });
     var out = [], parciales = [];
     // si las palabras son el nombre de un set (sin n\u00famero), se muestra el set entero ordenado por n\u00famero
@@ -732,7 +735,7 @@
       // n\u00famero con total (143/128): tiene que coincidir entero. Promos sin total (MEP099, SVP012, 099): alcanza con el n\u00famero
       var dig = (String(c[2]).split("/")[0].match(/\d+/g) || [""]).pop().replace(/^0+/, "");
       var hits = (list || []).filter(function (p) { return norm(p.p_nombre).split(" ").some(function (w) {
-        if (!String(c[2]).trim()) return true;         // japonesas viejas sin n\u00famero: alcanza con el nombre
+        if (!String(c[2]).trim() || c.dex) return true;         // japonesas viejas sin n\u00famero de carta: alcanza con el nombre
         if (num.indexOf("/") > 0) return w.indexOf("/") > 0 && nnum(w) === num;
         var m = w.match(/^[a-z]*0*(\d+)[a-z]*$/); return !!dig && !!m && m[1] === dig;
       }); });

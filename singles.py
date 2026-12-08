@@ -172,6 +172,28 @@ def ck_prices():
     return out
 
 
+def pokedex():
+    """Número de la Pokédex por nombre de especie (datos abiertos de PokeAPI). Sirve para las japonesas viejas,
+    que no tienen número de carta pero sí el 'No.005' de la Pokédex abajo."""
+    csv = requests.get("https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/pokemon_species.csv", timeout=60).text
+    out = {}
+    for line in csv.splitlines()[1:]:
+        f = line.split(",")
+        if len(f) > 1 and f[0].isdigit():
+            out[f[1].replace("-", "")] = int(f[0])       # "mr-mime" -> "mrmime", "nidoran-f" -> "nidoranf"
+    return out
+
+
+def dex_de(nombre, dex):
+    """'Dark Charmeleon' -> 5 (Charmeleon). Saca Dark/Light/Shining/'Brock's'/'Rocket's' y lo que va entre paréntesis."""
+    n = re.sub(r"\(.*?\)| - .*$", " ", nombre)
+    n = n.replace("♀", " f").replace("♂", " m").replace("’", "'")
+    n = re.sub(r"^(?:dark|light|shining|team rocket's|[\w.]+(?: [\w.]+)?'s)\s+", "", n.strip(), flags=re.I)
+    n = re.sub(r"\s+(?:ex|gx|v|vmax|vstar|lv\.? ?\w+|δ|star|☆|lv\.x|e|c|g|gl|fb|4)$", "", n.strip(), flags=re.I)
+    k = re.sub(r"[^a-z]", "", n.lower())
+    return dex.get(k)
+
+
 def stock_index():
     """Stock de la tienda para la vista rápida: {idioma: {número: [[título normalizado, stock], ...]}}.
     Idiomas como en carga.js (en/jp/cn/mtg/mv); las publicaciones sin número van en el número ""."""
@@ -219,6 +241,11 @@ def main():
         except Exception as e:
             print(f"AVISO: sin dólar oficial ({e})")
     print(f"Dólar {meta.get('usd_kind')}: {meta.get('usd')}")
+    try:
+        dex = pokedex()
+    except Exception as e:
+        print(f"AVISO: sin números de Pokédex ({e})")
+        dex = {}
     for key, cat in CATS.items():
         try:
             groups, stamp = load_tcg(cat)
@@ -241,6 +268,10 @@ def main():
                 rar = unify(rarity, "Magic" if key == "mtg" else "Pokémon", "")[0] if rarity else ""
                 p = {k: round(v, 2) for k, v in (prices or {}).items() if v}
                 p.update(ck.get(pid, {}))
+                if key == "jp" and not number and dex:        # japonesas viejas sin número: el de la Pokédex que trae la carta
+                    nd = dex_de(name, dex)
+                    if nd:
+                        number = f"No.{nd:03d}"
                 cards.append([pid, name, number, gi, rar, p])
         data = {"stamp": stamp, "sets": sets, "cards": cards}
         f = OUT / f"{key}.json"
