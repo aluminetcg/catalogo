@@ -149,7 +149,7 @@
   root.innerHTML = '<style>' +
     ':host{all:initial}*{box-sizing:border-box}[hidden]{display:none!important}' +
     '.wrap{position:fixed;inset:0;background:#f4f2ec;color:#1d2330;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}' +
-    '#cnt{display:flex;gap:6px;align-items:center;font-size:12px;margin-left:auto}#cnt b{color:#fdba74}#cnt button{font:inherit;font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}' +
+    '#cnt{display:flex;gap:6px;align-items:center;font-size:12px;margin-left:auto}#cnt b{color:#fdba74}#cnt input{width:92px;padding:5px 7px;border-radius:8px;border:0;font:inherit;font-size:12px}#cnt #cmc{width:46px}#cnt button{font:inherit;font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}' +
     'header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#1d2330;color:#fff}' +
     'header b{font-size:16px;margin-right:6px}header b span{color:#fb923c}' +
     'header input,header select{padding:9px 11px;border-radius:9px;border:0;font:inherit;font-size:15px}' +
@@ -998,9 +998,9 @@
   }
   // ---- contador: desde que toc\u00e1s "Empezar a contar", suma solo las cartas nuevas que public\u00e1s (no el stock sumado ni las republicadas).
   // Queda guardado en esta compu y lo comparten todas las ventanas de la carga r\u00e1pida.
-  function contar(u, v) {
+  function contar(u, v, correccion) {
     var k = ls.get("contador", null); if (!k) return;
-    k.n += 1; k.u += u; k.v += v; ls.set("contador", k); pintarCnt();
+    if (!correccion) k.n += 1; k.u += u; k.v += v; ls.set("contador", k); pintarCnt();
   }
   function pintarCnt() {
     var el = $("#cnt"); if (!el) return;
@@ -1008,7 +1008,15 @@
     if (!k) { el.innerHTML = '<button id="cntgo" title="Desde ahora suma todo lo que publiques">\u25b6 Empezar a contar</button>'; $("#cntgo").onclick = function () { ls.set("contador", { desde: Date.now(), n: 0, u: 0, v: 0 }); pintarCnt(); }; return; }
     var d = new Date(k.desde), p2 = function (x) { return (x < 10 ? "0" : "") + x; };
     el.innerHTML = "<span>Desde " + p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ": <b>" + k.n + "</b> carga" + (k.n === 1 ? "" : "s") + " (" + k.u + " u.) \u00b7 <b>" + money(k.v) + "</b></span>" +
+      '<input id="cmp" type="number" step="1" placeholder="$ a mano" title="Precio de algo que publicaste por afuera (negativo para corregir)"><input id="cmc" type="number" min="1" step="1" value="1" title="Cantidad"><button id="cms">Sumar</button>' +
       '<button id="cnt0" title="Vuelve a cero y empieza a contar desde ahora">Reiniciar</button><button id="cntx" title="Deja de contar">Parar</button>';
+    var manual = function () {      // algo publicado por afuera de la carga r\u00e1pida
+      var pr = Math.round(+$("#cmp").value), q = Math.max(1, Math.round(+$("#cmc").value) || 1);
+      if (!pr) { $("#cmp").focus(); return; }
+      contar(pr > 0 ? q : 0, pr * q, pr < 0);      // negativo: corrige el total sin sumar una carga
+    };
+    $("#cms").onclick = manual;
+    $("#cmp").onkeydown = $("#cmc").onkeydown = function (e) { if (e.key === "Enter") manual(); };
     $("#cnt0").onclick = function () { ls.set("contador", { desde: Date.now(), n: 0, u: 0, v: 0 }); pintarCnt(); };
     $("#cntx").onclick = function () { ls.set("contador", null); pintarCnt(); };
   }
