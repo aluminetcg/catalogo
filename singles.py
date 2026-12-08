@@ -36,7 +36,7 @@ def fotos_tienda():
     try:
         for r in json.loads((HERE / "data" / "cards.json").read_text(encoding="utf-8"))["cards"]:
             m = re.match(r"^(.*?) #(\S+) - (.+)$", r.get("title", ""))
-            if m and r.get("img") and r.get("game") == "Marvel y DC":
+            if m and r.get("img") and r.get("game") == "Marvel y DC" and r.get("kind") != "Gradeadas":
                 k = (norm_set(m.group(1)), m.group(2).lower())
                 if k not in out or r.get("stock"):
                     out[k] = r["img"]
@@ -53,7 +53,7 @@ def fotos_chino(codigos):
     try:
         for r in json.loads((HERE / "data" / "cards.json").read_text(encoding="utf-8"))["cards"]:
             t = r.get("title", "")
-            if not r.get("img") or r.get("game") != "Pokémon":
+            if not r.get("img") or r.get("game") != "Pokémon" or r.get("kind") == "Gradeadas":     # gradeadas: foto de otra carta única
                 continue
             m = re.search(r"\b([A-Z]{0,3}\d{1,4}[a-z]?/[A-Z]{0,3}\d{1,4})\b", t)
             if not m:
@@ -193,7 +193,7 @@ def stock_index():
     idx = {}
     for r in json.loads((HERE / "data" / "cards.json").read_text(encoding="utf-8"))["cards"]:
         lg = "mtg" if r.get("game") == "Magic" else "mv" if r.get("game") == "Marvel y DC" else LANG.get((r.get("game"), r.get("lang") or ""))
-        if not lg:
+        if not lg or r.get("kind") == "Gradeadas":       # las gradeadas son únicas: no cuentan como stock de la carta
             continue
         num = r.get("number") or ""
         if not num:

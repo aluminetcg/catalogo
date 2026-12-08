@@ -266,6 +266,13 @@
     S.names = Object.keys(cnt).map(function (n) { return { n: n, w: norm(n), k: cnt[n] }; });
     return S.names;
   }
+  // cartas gradeadas: son \u00fanicas, no se les suma stock, no se republican ni se usan sus fotos
+  function esGradeada(p) {
+    var ids = {};
+    S.cats.forEach(function (c) { if (/gradead/i.test(c.path)) ids[c.id] = 1; });
+    var cs = [p.idCategorias].concat(p.categorias_secundarias || [], (p.categorias || []).map(function (x) { return x && (x.idCategorias || x); }));
+    return cs.some(function (x) { return ids[x]; }) || /\b(psa|cgc|bgs|beckett|tag|ace)\s*\d|perfect 10|pristine 10|gem mint/i.test(p.p_nombre || "");
+  }
   function cnKey(c) { var t = String(c[2]).split("/")[1]; return "cn|" + (t ? "/" + nnum(t) : "promo"); }
   // chino solo con n\u00famero: busca ese n\u00famero en la tienda y muestra lo que ya ten\u00e9s cargado
   async function storeByNum(num) {
@@ -276,7 +283,7 @@
     catch (e) { if ($("#q").value === q0) $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; return; }
     if ($("#q").value !== q0 || S.lang !== "cn") return;
     var nn = nnum(num);
-    list = list.filter(function (p) { return norm(p.p_nombre).split(" ").some(function (w) { return nn.indexOf("/") > 0 ? nnum(w) === nn : nnum(w).split("/")[0] === nn; }); });
+    list = list.filter(function (p) { return !esGradeada(p) && norm(p.p_nombre).split(" ").some(function (w) { return nn.indexOf("/") > 0 ? nnum(w) === nn : nnum(w).split("/")[0] === nn; }); });
     S.cnRes = list.map(function (p, i) {
       var t = String(p.p_nombre), k = norm(t).split(" "), pos = t.split(/\s+/).findIndex(function (w) { return nnum(norm(w)) === nnum(norm(num)) || nnum(norm(w)).split("/")[0] === nn; });
       var before = t.split(/\s+/).slice(0, Math.max(pos, 1)), rz = "";
@@ -719,7 +726,7 @@
     try {
       var name = cardName(c[1]).replace(/\(.*?\)/g, "").trim();
       if (!name) { box.innerHTML = "Escrib\u00ed el nombre para revisar si ya la ten\u00e9s."; return; }
-      var list = await api("/producto?search=" + encodeURIComponent(name) + "&limit=60");
+      var list = ((await api("/producto?search=" + encodeURIComponent(name) + "&limit=60")) || []).filter(function (p) { return !esGradeada(p); });
       if (S.sel !== c) return;
       var num = nnum(c[2]);
       // n\u00famero con total (143/128): tiene que coincidir entero. Promos sin total (MEP099, SVP012, 099): alcanza con el n\u00famero
