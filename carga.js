@@ -147,6 +147,7 @@
   root.innerHTML = '<style>' +
     ':host{all:initial}*{box-sizing:border-box}[hidden]{display:none!important}' +
     '.wrap{position:fixed;inset:0;background:#f4f2ec;color:#1d2330;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}' +
+    '#cnt{display:flex;gap:6px;align-items:center;font-size:12px;margin-left:auto}#cnt b{color:#fdba74}#cnt button{font:inherit;font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}' +
     'header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#1d2330;color:#fff}' +
     'header b{font-size:16px;margin-right:6px}header b span{color:#fb923c}' +
     'header input,header select{padding:9px 11px;border-radius:9px;border:0;font:inherit;font-size:15px}' +
@@ -197,7 +198,7 @@
     '<input id="q" type="search" placeholder="N\u00famero y/o nombre: 143/128, kommo-o 143, charizard 151\u2026" autocomplete="off">' +
     '<label>Precio = TCG \u00d7 d\u00f3lar \u00d7 <input id="mult" type="number" step="0.05" min="0.1"></label>' +
     '<label id="dolar"></label>' +
-    '<button class="x" title="Cerrar">\u00d7</button></header>' +
+    '<span id="cnt"></span><button class="x" title="Cerrar">\u00d7</button></header>' +
     '<main><section id="res"><div class="msg">Cargando\u2026</div></section>' +
     '<aside id="det"><div class="hint">Busc\u00e1 una carta y tocala para cargarla.</div></aside></main></div>';
   var $ = function (s) { return root.querySelector(s); };
@@ -897,6 +898,7 @@
       ls.set("cats", S.catMap);
       var id = prod && (prod.idProductos || (prod.producto && prod.producto.idProductos));
       S.log.unshift({ t: title, s: stock, p: price, id: id, nuevo: true, re: !!reemplaza });
+      contar(stock, price * stock);
       say("ok", "Listo: <b>" + esc(title) + "</b> " + (reemplaza ? "publicada de nuevo" : "cargada") + " con stock " + stock + " a " + money(price) + "." + borrada + nota + (id ? ' <a target="_blank" href="/productos/editar/' + id + '">Ver en el panel</a>' : ""));
       renderLog(); existentes(c);
       $("#q").focus(); $("#q").select();
@@ -928,12 +930,30 @@
         s_producto_digital_link: s.s_producto_digital_link || "", s_producto_digital_plazo: s.s_producto_digital_plazo || "", s_producto_digital_observacion: s.s_producto_digital_observacion || ""
       } });
       S.log.unshift({ t: p.p_nombre, s: n, p: precio, id: id, nuevo: false, total: total });
+      contar(n, (Number(precio) || 0) * n);
       say("ok", "Listo: <b>" + esc(p.p_nombre) + "</b> ahora tiene stock " + total + (setPrice ? " y precio " + money(precio) : "") + ".");
       renderLog(); existentes(c);
       $("#q").focus(); $("#q").select();
     } catch (e) { say("err", "No se pudo actualizar: " + esc(e.message)); }
     lock(false);
   }
+  // ---- contador: desde que toc\u00e1s "Empezar a contar", suma lo que public\u00e1s (productos nuevos, republicados y stock sumado).
+  // Queda guardado en esta compu y lo comparten todas las ventanas de la carga r\u00e1pida.
+  function contar(u, v) {
+    var k = ls.get("contador", null); if (!k) return;
+    k.n += 1; k.u += u; k.v += v; ls.set("contador", k); pintarCnt();
+  }
+  function pintarCnt() {
+    var el = $("#cnt"); if (!el) return;
+    var k = ls.get("contador", null);
+    if (!k) { el.innerHTML = '<button id="cntgo" title="Desde ahora suma todo lo que publiques">\u25b6 Empezar a contar</button>'; $("#cntgo").onclick = function () { ls.set("contador", { desde: Date.now(), n: 0, u: 0, v: 0 }); pintarCnt(); }; return; }
+    var d = new Date(k.desde), p2 = function (x) { return (x < 10 ? "0" : "") + x; };
+    el.innerHTML = "<span>Desde " + p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ": <b>" + k.n + "</b> publicaci" + (k.n === 1 ? "\u00f3n" : "ones") + " \u00b7 <b>" + k.u + "</b> carta" + (k.u === 1 ? "" : "s") + " \u00b7 <b>" + money(k.v) + "</b></span>" +
+      '<button id="cnt0" title="Vuelve a cero y empieza a contar desde ahora">Reiniciar</button><button id="cntx" title="Deja de contar">Parar</button>';
+    $("#cnt0").onclick = function () { ls.set("contador", { desde: Date.now(), n: 0, u: 0, v: 0 }); pintarCnt(); };
+    $("#cntx").onclick = function () { ls.set("contador", null); pintarCnt(); };
+  }
+  window.addEventListener("storage", function (e) { if (e.key === "alumine-carga-contador") pintarCnt(); });     // otra ventana public\u00f3 algo
   function renderLog() {
     var el = $("#log"); if (!el) return;
     el.innerHTML = S.log.length ? "<b>Cargadas en esta sesi\u00f3n (" + S.log.length + ")</b><br>" + S.log.slice(0, 30).map(function (l) {
@@ -956,6 +976,7 @@
     var c = S.idx[t.dataset.l].cards.filter(function (x) { return x[0] == t.dataset.pid; })[0]; if (c) showDetail(c);
   });
   $("#lang").onchange = async function () { S.lang = this.value; $("#q").placeholder = S.lang === "comic" ? "Serie y n\u00famero: amazing spider-man 300, x-men 1 1991\u2026" : "N\u00famero y/o nombre: 143/128, kommo-o 143, charizard 151\u2026"; ls.set("lang", S.lang); S.sel = null; try { await loadAll(); search(); } catch (e) { $("#res").innerHTML = '<div class="msg err">' + esc(e.message) + "</div>"; } };
+  pintarCnt();
   $("#mult").onchange = function () { S.mult = Math.max(0.1, +this.value || 1); ls.set("mult", S.mult); if (S.sel && $("#pk")) $("#pk").onchange(); };
 
   window.__alumineCarga = { open: function () { host.hidden = false; $("#q").focus(); } };
