@@ -141,7 +141,9 @@
     var rare = /^(rare|mythic)/i.test(c[4] || "") ? 849 : 649;          // Rare y Mythic de Magic: $849
     return Math.max(rare, foil || /foil/i.test(k || "") ? 739 : 649);
   }
-  function sugerido(usd, min) { if (!usd || !S.usd) return 0; var v = usd * S.usd * S.mult; return Math.max(min || 649, Math.ceil(v / 100) * 100 - 21); }
+  // Pok\u00e9mon con precio de TCGplayer: + 10% (descuento por transferencia) + 15% (ganancia) = \u00d7 1,265
+  var RECARGO_PKM = 1.10 * 1.15;
+  function sugerido(usd, min, L) { if (!usd || !S.usd) return 0; var v = usd * S.usd * S.mult * (L === "en" || L === "jp" ? RECARGO_PKM : 1); return Math.max(min || 649, Math.ceil(v / 100) * 100 - 21); }
 
   // ------------------------------------------------------------------ interfaz
   root.innerHTML = '<style>' +
@@ -688,14 +690,14 @@
       '<div id="out"></div><div id="ex" class="hint">Buscando si ya la ten\u00e9s cargada\u2026</div>' +
       '<div class="log" id="log"></div>';
     $("#ti").value = titleFor(c, cat);
-    var setPrice = function () { var k = $("#pk").value; $("#pr").value = k ? sugerido(c[5][k], minimo(c, k)) || "" : ""; $("#ti").value = titleFor(c, $("#ca").value); if (c.L === "mtg") { $("#fx").checked = /foil/i.test(k) && !$("#es").checked; foilPreview(c); } };
+    var setPrice = function () { var k = $("#pk").value; $("#pr").value = k ? sugerido(c[5][k], minimo(c, k), c.L) || "" : ""; $("#ti").value = titleFor(c, $("#ca").value); if (c.L === "mtg") { $("#fx").checked = /foil/i.test(k) && !$("#es").checked; foilPreview(c); } };
     setPrice();
     $("#pk").onchange = setPrice;
     if ($("#fx")) $("#fx").onchange = function () {     // tildar foil = pasar a la versi\u00f3n foil (precio y t\u00edtulo); destildar = volver a la normal
       var on = this.checked, ks = Object.keys(c[5] || {});
       var k = on ? (c[5]["CK Foil"] ? "CK Foil" : ks.filter(function (k) { return /foil/i.test(k); })[0]) : (c[5]["CK Normal"] ? "CK Normal" : c[5].Normal ? "Normal" : ks.filter(function (k) { return !/foil/i.test(k); })[0]);
       if (k && k !== $("#pk").value) { $("#pk").value = k; setPrice(); }
-      else if ($("#pk").value) $("#pr").value = sugerido(c[5][$("#pk").value], minimo(c, $("#pk").value, on)) || "";     // sin precio foil: igual el m\u00ednimo de foil
+      else if ($("#pk").value) $("#pr").value = sugerido(c[5][$("#pk").value], minimo(c, $("#pk").value, on), c.L) || "";     // sin precio foil: igual el m\u00ednimo de foil
       $("#fx").checked = on; $("#ti").value = titleFor(c, $("#ca").value); foilPreview(c);
       if (on && !k) say("hint", "TCGplayer no tiene precio foil de esta carta: le puse Foil al t\u00edtulo, pero revis\u00e1 el precio.");
     };
