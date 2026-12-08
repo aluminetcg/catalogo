@@ -898,7 +898,7 @@
       ls.set("cats", S.catMap);
       var id = prod && (prod.idProductos || (prod.producto && prod.producto.idProductos));
       S.log.unshift({ t: title, s: stock, p: price, id: id, nuevo: true, re: !!reemplaza });
-      contar(stock, price * stock);
+      if (!reemplaza) contar(stock, price * stock);      // el contador suma solo cartas nuevas (lo que vale el lote que est\u00e1s cargando)
       say("ok", "Listo: <b>" + esc(title) + "</b> " + (reemplaza ? "publicada de nuevo" : "cargada") + " con stock " + stock + " a " + money(price) + "." + borrada + nota + (id ? ' <a target="_blank" href="/productos/editar/' + id + '">Ver en el panel</a>' : ""));
       renderLog(); existentes(c);
       $("#q").focus(); $("#q").select();
@@ -930,14 +930,13 @@
         s_producto_digital_link: s.s_producto_digital_link || "", s_producto_digital_plazo: s.s_producto_digital_plazo || "", s_producto_digital_observacion: s.s_producto_digital_observacion || ""
       } });
       S.log.unshift({ t: p.p_nombre, s: n, p: precio, id: id, nuevo: false, total: total });
-      contar(n, (Number(precio) || 0) * n);
       say("ok", "Listo: <b>" + esc(p.p_nombre) + "</b> ahora tiene stock " + total + (setPrice ? " y precio " + money(precio) : "") + ".");
       renderLog(); existentes(c);
       $("#q").focus(); $("#q").select();
     } catch (e) { say("err", "No se pudo actualizar: " + esc(e.message)); }
     lock(false);
   }
-  // ---- contador: desde que toc\u00e1s "Empezar a contar", suma lo que public\u00e1s (productos nuevos, republicados y stock sumado).
+  // ---- contador: desde que toc\u00e1s "Empezar a contar", suma solo las cartas nuevas que public\u00e1s (no el stock sumado ni las republicadas).
   // Queda guardado en esta compu y lo comparten todas las ventanas de la carga r\u00e1pida.
   function contar(u, v) {
     var k = ls.get("contador", null); if (!k) return;
@@ -948,7 +947,7 @@
     var k = ls.get("contador", null);
     if (!k) { el.innerHTML = '<button id="cntgo" title="Desde ahora suma todo lo que publiques">\u25b6 Empezar a contar</button>'; $("#cntgo").onclick = function () { ls.set("contador", { desde: Date.now(), n: 0, u: 0, v: 0 }); pintarCnt(); }; return; }
     var d = new Date(k.desde), p2 = function (x) { return (x < 10 ? "0" : "") + x; };
-    el.innerHTML = "<span>Desde " + p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ": <b>" + k.n + "</b> publicaci" + (k.n === 1 ? "\u00f3n" : "ones") + " \u00b7 <b>" + k.u + "</b> carta" + (k.u === 1 ? "" : "s") + " \u00b7 <b>" + money(k.v) + "</b></span>" +
+    el.innerHTML = "<span>Desde " + p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ": <b>" + k.n + "</b> carta" + (k.n === 1 ? "" : "s") + " nueva" + (k.n === 1 ? "" : "s") + " (" + k.u + " u.) \u00b7 <b>" + money(k.v) + "</b></span>" +
       '<button id="cnt0" title="Vuelve a cero y empieza a contar desde ahora">Reiniciar</button><button id="cntx" title="Deja de contar">Parar</button>';
     $("#cnt0").onclick = function () { ls.set("contador", { desde: Date.now(), n: 0, u: 0, v: 0 }); pintarCnt(); };
     $("#cntx").onclick = function () { ls.set("contador", null); pintarCnt(); };
