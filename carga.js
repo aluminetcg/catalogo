@@ -722,6 +722,7 @@
       // n\u00famero con total (143/128): tiene que coincidir entero. Promos sin total (MEP099, SVP012, 099): alcanza con el n\u00famero
       var dig = (String(c[2]).split("/")[0].match(/\d+/g) || [""]).pop().replace(/^0+/, "");
       var hits = (list || []).filter(function (p) { return norm(p.p_nombre).split(" ").some(function (w) {
+        if (!String(c[2]).trim()) return true;         // japonesas viejas sin n\u00famero: alcanza con el nombre
         if (num.indexOf("/") > 0) return w.indexOf("/") > 0 && nnum(w) === num;
         var m = w.match(/^[a-z]*0*(\d+)[a-z]*$/); return !!dig && !!m && m[1] === dig;
       }); });

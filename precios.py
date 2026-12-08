@@ -63,8 +63,8 @@ def get_json(url):
 def load_tcg(cat, only=None):
     """Devuelve la lista de grupos (sets) de una categoría, con productos y precios. Usa caché diaria."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    full = CACHE / f"{cat}.v4.json"                 # categoría completa (la usa singles.py)
-    f = full if only is None else CACHE / f"{cat}.part.v4.json"   # solo los sets que tiene la tienda (crawl.py)
+    full = CACHE / f"{cat}.v5.json"                 # categoría completa (la usa singles.py)
+    f = full if only is None else CACHE / f"{cat}.part.v5.json"   # solo los sets que tiene la tienda (crawl.py)
     stamp = session.get(f"{TCG}/last-updated.txt", timeout=30).text.strip()
 
     def needed(g):
@@ -94,8 +94,9 @@ def load_tcg(cat, only=None):
         rows = []
         for p in prods:
             ext = {e["name"]: e["value"] for e in p.get("extendedData") or []}
-            if ext.get("Number"):
-                rows.append([p["productId"], p["name"], ext["Number"], prices.get(p["productId"], {}), ext.get("Rarity") or ""])
+            # las japonesas viejas (Rocket Gang, Neo…) no tienen número en TCGplayer: entran igual si son cartas (tienen rareza)
+            if ext.get("Number") or ext.get("Rarity"):
+                rows.append([p["productId"], p["name"], ext.get("Number") or "", prices.get(p["productId"], {}), ext.get("Rarity") or ""])
         return {"id": gid, "name": g["name"], "year": (g.get("publishedOn") or "")[:4], "abbr": g.get("abbreviation") or "", "products": rows}
 
     with ThreadPoolExecutor(max_workers=4) as ex:
@@ -128,7 +129,8 @@ def build_index(groups):
             entry = {"name": " ".join(PAREN.sub(" ", head).split())}
             if words(entry["name"]):
                 idx.setdefault(("w", words(entry["name"]).split()[0]), []).append(entry)   # para buscar por nombre
-            idx.setdefault(split_number(number), []).append(entry)
+            if number:
+                idx.setdefault(split_number(number), []).append(entry)
             entry.update({
                 "pid": pid, "base": words(PAREN.sub(" ", head)),
                 "tags": [words(t) for t in PAREN.findall(head) if words(t)],
