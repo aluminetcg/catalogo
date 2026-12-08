@@ -150,6 +150,7 @@
     ':host{all:initial}*{box-sizing:border-box}[hidden]{display:none!important}' +
     '.wrap{position:fixed;inset:0;background:#f4f2ec;color:#1d2330;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}' +
     '#cnt{display:flex;gap:6px;align-items:center;font-size:12px;margin-left:auto}#cnt b{color:#fdba74}#cnt input{width:92px;padding:5px 7px;border-radius:8px;border:0;font:inherit;font-size:12px}#cnt #cmc{width:46px}#cnt button{font:inherit;font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}' +
+    '#upd{font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}#upd.pend{background:#ea580c;border-color:#ea580c;font-weight:600}#upd:disabled{opacity:.6;cursor:default}' +
     'header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#1d2330;color:#fff}' +
     'header b{font-size:16px;margin-right:6px}header b span{color:#fb923c}' +
     'header input,header select{padding:9px 11px;border-radius:9px;border:0;font:inherit;font-size:15px}' +
@@ -200,7 +201,7 @@
     '<input id="q" type="search" placeholder="N\u00famero y/o nombre: 143/128, kommo-o 143, charizard 151\u2026" autocomplete="off">' +
     '<label>Precio = TCG \u00d7 d\u00f3lar \u00d7 <input id="mult" type="number" step="0.05" min="0.1"></label>' +
     '<label id="dolar"></label>' +
-    '<span id="cnt"></span><button class="x" title="Cerrar">\u00d7</button></header>' +
+    '<span id="cnt"></span><button id="upd" title="Manda las \u00faltimas 100 publicaciones al buscador de la tienda">\u27f3 Actualizar cat\u00e1logo</button><button class="x" title="Cerrar">\u00d7</button></header>' +
     '<main><section id="res"><div class="msg">Cargando\u2026</div></section>' +
     '<aside id="det"><div class="hint">Busc\u00e1 una carta y tocala para cargarla.</div></aside></main></div>';
   var $ = function (s) { return root.querySelector(s); };
@@ -1027,11 +1028,42 @@
     $("#cntx").onclick = function () { ls.set("contador", null); pintarCnt(); };
   }
   window.addEventListener("storage", function (e) { if (e.key === "alumine-carga-contador") pintarCnt(); });     // otra ventana public\u00f3 algo
+  // ---- bot\u00f3n "Actualizar cat\u00e1logo": corre la actualizaci\u00f3n r\u00e1pida (\u00faltimas 100) en GitHub con el token del facturador
+  S.logAct = 0;
+  function pintarUpd() { var b = $("#upd"); if (b && !b.disabled) b.classList.toggle("pend", S.log.length > S.logAct); }
+  function avisoUpd(html, err) {
+    var r = $("#res"); if (!r) return; var v = $("#updmsg"); if (v) v.remove();
+    r.insertAdjacentHTML("afterbegin", '<div id="updmsg" class="msg' + (err ? " err" : "") + '" style="text-align:left;grid-column:1/-1">' + html + "</div>");
+  }
+  $("#upd").onclick = async function () {
+    var b = this, tk = "";
+    try { tk = JSON.parse(localStorage.getItem("alumine-factura-token")) || ""; } catch (e) {}
+    var pasos = 'Entr\u00e1 a <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">tus tokens de GitHub</a>, abr\u00ed el del facturador (<b>Facturador Empretienda</b>), toc\u00e1 <b>Edit</b> y en <b>Repository access</b> agreg\u00e1 tambi\u00e9n <b>catalogo</b>. Guard\u00e1 y prob\u00e1 de nuevo.';
+    if (!tk) return avisoUpd("Para este bot\u00f3n uso el mismo token de GitHub que el facturador, y en esta compu todav\u00eda no est\u00e1: abr\u00ed el facturador una vez y conectalo. Despu\u00e9s: " + pasos, true);
+    b.disabled = true; b.textContent = "Enviando\u2026";
+    try {
+      var r = await fetch("https://api.github.com/repos/aluminetcg/catalogo/actions/workflows/actualizar.yml/dispatches", { method: "POST",
+        headers: { Authorization: "Bearer " + tk, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
+        body: JSON.stringify({ ref: "main", inputs: { modo: "ultimos", cantidad: "100" } }) });
+      if (r.status === 404 || r.status === 403) throw new Error("perm");
+      if (r.status === 401) throw new Error("El token de GitHub venci\u00f3 o no anda: reconectalo desde el facturador.");
+      if (r.status !== 204) throw new Error("GitHub respondi\u00f3 " + r.status);
+      S.logAct = S.log.length; b.classList.remove("pend");
+      avisoUpd('Listo: la actualizaci\u00f3n con las \u00faltimas 100 ya arranc\u00f3. En unos minutos aparecen en el buscador de la tienda. <a href="https://github.com/aluminetcg/catalogo/actions/workflows/actualizar.yml" target="_blank" rel="noopener">Ver c\u00f3mo va</a>');
+      b.textContent = "\u2713 Enviada";
+      setTimeout(function () { b.disabled = false; b.textContent = "\u27f3 Actualizar cat\u00e1logo"; pintarUpd(); }, 60000);
+      return;
+    } catch (e) {
+      avisoUpd(e.message === "perm" ? "GitHub no dej\u00f3: el token del facturador no tiene permiso sobre el cat\u00e1logo. " + pasos : esc(e.message), true);
+    }
+    b.disabled = false; b.textContent = "\u27f3 Actualizar cat\u00e1logo";
+  };
   function renderLog() {
+    pintarUpd();
     var el = $("#log"); if (!el) return;
     el.innerHTML = S.log.length ? "<b>Cargadas en esta sesi\u00f3n (" + S.log.length + ")</b><br>" + S.log.slice(0, 30).map(function (l) {
       return (l.re ? "Republicada: " : l.nuevo ? "Nueva: " : "Stock +" + l.s + " \u2192 " + l.total + ": ") + (l.id ? '<a target="_blank" href="/productos/editar/' + l.id + '">' + esc(l.t) + "</a>" : esc(l.t)) + (l.nuevo ? " (stock " + l.s + ", " + money(l.p) + ")" : "");
-    }).join("<br>") + '<br><br>Cuando termines, toc\u00e1 <a target="_blank" href="https://github.com/aluminetcg/catalogo/actions/workflows/actualizar.yml">Run workflow</a> para que aparezcan en el buscador.' : "";
+    }).join("<br>") + '<br><br>Cuando termines, toc\u00e1 <b>\u27f3 Actualizar cat\u00e1logo</b> (arriba) para que aparezcan en el buscador.' : "";
   }
 
   // ------------------------------------------------------------------ eventos
