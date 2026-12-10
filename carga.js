@@ -1081,10 +1081,22 @@
                cobVal(cl, ["cl_apellido", "apellido"]) || cobVal(o, ["cl_apellido", "v_facturacion_apellido", "v_envio_apellido", "v_apellido"])].filter(Boolean).join(" ")
       || cobBusca(o, /nombre/i) || "(sin nombre)";
     var mail = String(cobVal(cl, ["cl_email", "email"]) || cobVal(o, ["cl_email", "v_email", "v_envio_email", "v_facturacion_email"]) || cobBusca(o, /e?mail/i) || "").trim();
-    var tot = +cobVal(o, ["v_monto_total", "v_total", "total", "v_monto_final"]);
-    if (!tot) { var env = +(cobVal(o, ["v_metodo_envio_costo", "v_envio_costo", "v_costo_envio", "costo_envio", "shipment_price"]) || cobBusca(o, /costo.*envio|envio.*(costo|precio|monto)/i) || 0); tot = (+cobVal(o, ["v_monto", "monto"]) || 0) + env; }
+    // productos siempre a precio de transferencia (10% menos): si la orden no lo ten\u00eda aplicado, se le hace el descuento ac\u00e1
+    var bruto = +o.v_monto_bruto || 0, cup = 0;
+    if (+o.v_cupon > 0) cup = +o.v_cupon_porcentaje > 0 ? bruto * o.v_cupon_porcentaje / 100 : +o.v_cupon_monto || 0;
+    var yaDto = +o.v_metodo_pago_descuento_monto > 0;
+    var prod = yaDto || !bruto ? +o.v_monto || 0 : Math.round((bruto - cup) * 0.9 * 100) / 100;
+    // env\u00edo: cobrado en la orden, a acordar (sumar aparte), retiro en local o gratis
+    var met = +o.v_metodo_envio, envC = o.v_envio_gratis ? 0 : +o.v_envio_costo || 0, envio;
+    if (met === 2) envio = { t: "Retiro en local", m: 0 };
+    else if (met === 7) envio = { t: "Sin env\u00edo", m: 0 };
+    else if (met === 3) envio = { t: "Env\u00edo a acordar: sumar aparte", m: 0, aparte: true };
+    else if (o.v_envio_gratis) envio = { t: "Env\u00edo gratis", m: 0 };
+    else if (envC > 0) envio = { t: "Env\u00edo incluido " + money(envC), m: envC };
+    else envio = { t: "Env\u00edo sin costo cargado: revis\u00e1", m: 0, aparte: true };
+    var tot = prod + envio.m;
     var dni = String(cobVal(o, ["v_facturacion_numero_identificacion", "v_envio_numero_identificacion"]) || "").replace(/\D/g, "");
-    return { dni: dni, n: o.v_numero || o.number || o.id, f: String(cobVal(o, ["v_fecha", "created_at", "fecha"]) || ""), est: o.v_estado_pago, nom: nom.replace(/\s+/g, " ").trim(), mail: mail, tot: Math.round(tot * 100) / 100, raw: o };
+    return { prod: Math.round(prod * 100) / 100, envio: envio, ajustada: !yaDto && !!bruto, dni: dni, n: o.v_numero || o.number || o.id, f: String(cobVal(o, ["v_fecha", "created_at", "fecha"]) || ""), est: o.v_estado_pago, nom: nom.replace(/\s+/g, " ").trim(), mail: mail, tot: Math.round(tot * 100) / 100, raw: o };
   }
   async function cobCargar() {
     var box = $("#cob"); box.innerHTML = '<div class="msg">Trayendo las ventas sin archivar de los \u00faltimos 6 meses\u2026</div>';
@@ -1131,12 +1143,12 @@
       COB.grupos[g.k] = g;
       return '<div class="cli"><div class="clh" data-k="' + esc(g.k) + '"><span>' + (ab ? "\u25be" : "\u25b8") + '</span><div><b>' + esc(g.nom) + "</b><br><small>" + esc([g.dni && "DNI " + g.dni, g.mail].filter(Boolean).join(" \u00b7 ") || "sin DNI") + " \u00b7 " + g.vs.length + " orden" + (g.vs.length === 1 ? "" : "es") + '</small></div><b class="m">' + money(g.tot) + "</b></div>" +
         (ab ? "<table>" + g.vs.sort(function (a, b) { return a.f < b.f ? -1 : 1; }).map(function (v) {
-          return '<tr><td style="width:30px"><input type="checkbox" data-n="' + esc(v.n) + '"' + (COB.fuera[v.n] ? "" : " checked") + '></td><td><a target="_blank" rel="noopener" href="https://panel.empretienda.com/listado-de-ventas/orden/' + encodeURIComponent(v.n) + '">#' + esc(v.n) + "</a></td><td>" + esc(v.f.slice(0, 16)) + "</td><td>" + (v.est === -1 ? "Esperando pago" : "Pendiente") + '</td><td class="r">' + money(v.tot) + "</td></tr>";
-        }).join("") + '</table><div class="clf"><span>Seleccionadas: <b>' + money(selT) + "</b></span>" +
+          return '<tr><td style="width:30px"><input type="checkbox" data-n="' + esc(v.n) + '"' + (COB.fuera[v.n] ? "" : " checked") + '></td><td><a target="_blank" rel="noopener" href="https://panel.empretienda.com/listado-de-ventas/orden/' + encodeURIComponent(v.n) + '">#' + esc(v.n) + "</a></td><td>" + esc(v.f.slice(0, 16)) + "</td><td>" + (v.est === -1 ? "Esperando pago" : "Pendiente") + '<br><small style="color:' + (v.envio.aparte ? "#c2410c;font-weight:700" : "#6a7080") + '">' + esc(v.envio.t) + "</small>" + (v.ajustada ? '<br><small style="color:#6a7080">con 10% por transferencia</small>' : "") + '</td><td class="r">' + money(v.tot) + "</td></tr>";
+        }).join("") + "</table>" + (g.vs.some(function (v) { return !COB.fuera[v.n] && v.envio.aparte; }) ? '<div class="clf" style="color:#c2410c;font-weight:700;background:#fff7ed">Hay env\u00edo a acordar: sum\u00e1 el costo del env\u00edo aparte.</div>' : "") + '<div class="clf"><span>Seleccionadas: <b>' + money(selT) + "</b></span>" +
           (COB.conf === g.k ? '<span>\u00bfMarcar ' + nSel + " orden" + (nSel === 1 ? "" : "es") + " como abonada" + (nSel === 1 ? "" : "s") + ' en Empretienda? <button class="go" style="padding:5px 12px;font-size:13px" data-si="' + esc(g.k) + '">S\u00ed, marcar</button> <button class="sec" data-no="1">No</button></span>'
             : nSel ? '<button class="sec" data-ab="' + esc(g.k) + '">\u2714 Colocar como abonadas (' + nSel + ")</button>" : "") + "</div>" : "") + "</div>";
     }).join("") : '<div class="msg">' + (pend.length ? "Ning\u00fan cliente coincide con la b\u00fasqueda." : "No hay cobros pendientes. \ud83c\udf89") + "</div>";
-    html += '<div class="hint" style="margin-top:10px">El total de cada orden es lo que paga el cliente: productos con descuentos aplicados + env\u00edo. Se juntan por DNI. Ventas de los \u00faltimos 6 meses. Cuando cobres, abr\u00ed el cliente, dej\u00e1 tildadas las que te pag\u00f3 y toc\u00e1 Colocar como abonadas.</div>';
+    html += '<div class="hint" style="margin-top:10px">El total de cada orden es a precio de transferencia (si la orden no ten\u00eda el 10% aplicado, se lo descuenta ac\u00e1) m\u00e1s el env\u00edo si ya estaba cobrado en la orden; los env\u00edos a acordar se marcan para sumarlos aparte. Se juntan por DNI. Ventas de los \u00faltimos 6 meses. Cuando cobres, abr\u00ed el cliente, dej\u00e1 tildadas las que te pag\u00f3 y toc\u00e1 Colocar como abonadas.</div>';
     box.innerHTML = html;
     $("#cobq").oninput = function () { COB.q = this.value; var pos = this.selectionStart; cobPintar(); var i = $("#cobq"); i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} };
     $("#cobesp").onchange = function () { COB.esperando = this.checked; cobPintar(); };
