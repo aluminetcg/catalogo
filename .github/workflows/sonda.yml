@@ -11,8 +11,8 @@ jobs:
           def ctx(pat, n=6, w=260):
               for m in list(re.finditer(pat, t))[:n]:
                   print("==", pat, ":", t[max(0, m.start()-w): m.end()+w].replace("\n", " "))
-          ctx(r'estado_pago\(t\)\{switch', 2, 500)
-          ctx(r'["`]/ventas', 6, 350)
-          ctx(r'["`]/venta/', 4, 250)
-          ctx(r'v_monto|v_total', 4, 150)
-          ctx(r'cliente_nombre|c_nombre', 3, 150)
+          ctx(r'BACKEND_ENDPOINT\}?\+?"?/venta\?|BACKEND_ENDPOINT\}/venta\?', 4, 400)
+          ctx(r'/orders[?`"]', 6, 400)
+          ctx(r'/order/', 3, 200)
+          ctx(r'filtro_estado_pago|estado_pago=', 4, 300)
+          ctx(r'v_estado_pago,', 3, 400)
