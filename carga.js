@@ -1083,12 +1083,13 @@
     var mail = String(cobVal(cl, ["cl_email", "email"]) || cobVal(o, ["cl_email", "v_email", "v_envio_email", "v_facturacion_email"]) || cobBusca(o, /e?mail/i) || "").trim();
     var tot = +cobVal(o, ["v_monto_total", "v_total", "total", "v_monto_final"]);
     if (!tot) { var env = +(cobVal(o, ["v_metodo_envio_costo", "v_envio_costo", "v_costo_envio", "costo_envio", "shipment_price"]) || cobBusca(o, /costo.*envio|envio.*(costo|precio|monto)/i) || 0); tot = (+cobVal(o, ["v_monto", "monto"]) || 0) + env; }
-    return { n: o.v_numero || o.number || o.id, f: String(cobVal(o, ["v_fecha", "created_at", "fecha"]) || ""), est: o.v_estado_pago, nom: nom.replace(/\s+/g, " ").trim(), mail: mail, tot: Math.round(tot * 100) / 100, raw: o };
+    var dni = String(cobVal(o, ["v_facturacion_numero_identificacion", "v_envio_numero_identificacion"]) || "").replace(/\D/g, "");
+    return { dni: dni, n: o.v_numero || o.number || o.id, f: String(cobVal(o, ["v_fecha", "created_at", "fecha"]) || ""), est: o.v_estado_pago, nom: nom.replace(/\s+/g, " ").trim(), mail: mail, tot: Math.round(tot * 100) / 100, raw: o };
   }
   async function cobCargar() {
-    var box = $("#cob"); box.innerHTML = '<div class="msg">Trayendo las ventas sin archivar del \u00faltimo a\u00f1o\u2026</div>';
+    var box = $("#cob"); box.innerHTML = '<div class="msg">Trayendo todas las ventas sin archivar\u2026</div>';
     var f = function (d) { return d.toISOString().slice(0, 19).replace("T", " "); };
-    var desde = f(new Date(Date.now() - 365 * 864e5)), hasta = f(new Date(Date.now() + 864e5)), todo = [], vistos = {}, prim = null;
+    var desde = "2015-01-01 00:00:00", hasta = f(new Date(Date.now() + 864e5)), todo = [], vistos = {}, prim = null;
     try {
       for (var pg = 0; pg < 60; pg++) {
         var d = await api("/venta?page=" + pg + "&v_archivada=0&desde=" + encodeURIComponent(desde) + "&hasta=" + encodeURIComponent(hasta));
@@ -1108,23 +1109,23 @@
     var box = $("#cob"); if (!COB.list) return;
     var pend = COB.list.filter(function (v) { return v.est === 0 || (COB.esperando && v.est === -1); });
     var grupos = {};
-    pend.forEach(function (v) { var k = (v.mail || norm(v.nom)).toLowerCase(); (grupos[k] = grupos[k] || { k: k, nom: v.nom, mail: v.mail, vs: [] }).vs.push(v); });
+    pend.forEach(function (v) { var k = v.dni || (v.mail || norm(v.nom)).toLowerCase(); (grupos[k] = grupos[k] || { k: k, nom: v.nom, mail: v.mail, dni: v.dni, vs: [] }).vs.push(v); });      // mismo DNI = mismo cliente aunque escriba el nombre distinto
     var gs = Object.keys(grupos).map(function (k) { var g = grupos[k]; g.tot = g.vs.reduce(function (a, v) { return a + v.tot; }, 0); return g; })
-      .filter(function (g) { var q = norm(COB.q); return !q || norm(g.nom + " " + g.mail + " " + g.vs.map(function (v) { return v.n; }).join(" ")).indexOf(q) >= 0; })
+      .filter(function (g) { var q = norm(COB.q); return !q || norm(g.nom + " " + g.mail + " " + g.dni + " " + g.vs.map(function (v) { return v.n; }).join(" ")).indexOf(q) >= 0; })
       .sort(function (a, b) { return b.tot - a.tot; });
     var totAll = pend.reduce(function (a, v) { return a + v.tot; }, 0);
     var html = '<div class="cbar"><div class="ctot">Pendiente de cobro: <b>' + money(totAll) + "</b> \u00b7 " + pend.length + " \u00f3rdenes \u00b7 " + Object.keys(grupos).length + " clientes</div>" +
-      '<input type="search" id="cobq" placeholder="Buscar cliente, email o n\u00famero de orden" value="' + esc(COB.q) + '">' +
+      '<input type="search" id="cobq" placeholder="Buscar cliente, DNI o n\u00famero de orden" value="' + esc(COB.q) + '">' +
       '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="cobesp"' + (COB.esperando ? " checked" : "") + '> Incluir \u201cEsperando pago\u201d</label>' +
       '<button class="sec" id="cobre">Actualizar</button><button class="sec" id="cobx">Volver a la carga</button></div>';
     html += gs.length ? gs.map(function (g) {
       var ab = COB.abierto[g.k], selT = g.vs.reduce(function (a, v) { return a + (COB.fuera[v.n] ? 0 : v.tot); }, 0);
-      return '<div class="cli"><div class="clh" data-k="' + esc(g.k) + '"><span>' + (ab ? "\u25be" : "\u25b8") + '</span><div><b>' + esc(g.nom) + "</b><br><small>" + esc(g.mail || "sin email") + " \u00b7 " + g.vs.length + " orden" + (g.vs.length === 1 ? "" : "es") + '</small></div><b class="m">' + money(g.tot) + "</b></div>" +
+      return '<div class="cli"><div class="clh" data-k="' + esc(g.k) + '"><span>' + (ab ? "\u25be" : "\u25b8") + '</span><div><b>' + esc(g.nom) + "</b><br><small>" + esc([g.dni && "DNI " + g.dni, g.mail].filter(Boolean).join(" \u00b7 ") || "sin DNI") + " \u00b7 " + g.vs.length + " orden" + (g.vs.length === 1 ? "" : "es") + '</small></div><b class="m">' + money(g.tot) + "</b></div>" +
         (ab ? "<table>" + g.vs.sort(function (a, b) { return a.f < b.f ? -1 : 1; }).map(function (v) {
           return '<tr><td style="width:30px"><input type="checkbox" data-n="' + esc(v.n) + '"' + (COB.fuera[v.n] ? "" : " checked") + '></td><td><a target="_blank" rel="noopener" href="https://panel.empretienda.com/listado-de-ventas/orden/' + encodeURIComponent(v.n) + '">#' + esc(v.n) + "</a></td><td>" + esc(v.f.slice(0, 16)) + "</td><td>" + (v.est === -1 ? "Esperando pago" : "Pendiente") + '</td><td class="r">' + money(v.tot) + "</td></tr>";
         }).join("") + '</table><div class="clf"><span>Seleccionadas</span><b>' + money(selT) + "</b></div>" : "") + "</div>";
     }).join("") : '<div class="msg">' + (pend.length ? "Ning\u00fan cliente coincide con la b\u00fasqueda." : "No hay cobros pendientes. \ud83c\udf89") + "</div>";
-    if (COB.list.length) html += '<details style="margin-top:14px;font-size:12px;color:#6a7080"><summary>Datos de una orden (para revisar si el total o el nombre no coinciden)</summary><pre style="white-space:pre-wrap;font-size:11px">' + esc(JSON.stringify(COB.list[0].raw, null, 1).slice(0, 4000)) + "</pre></details>";
+    html += '<div class="hint" style="margin-top:10px">El total de cada orden es lo que paga el cliente: productos con descuentos aplicados + env\u00edo. Se juntan por DNI. Cuando cobres, marc\u00e1 la orden como pagada en Empretienda y toc\u00e1 Actualizar.</div>';
     box.innerHTML = html;
     $("#cobq").oninput = function () { COB.q = this.value; var pos = this.selectionStart; cobPintar(); var i = $("#cobq"); i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} };
     $("#cobesp").onchange = function () { COB.esperando = this.checked; cobPintar(); };
