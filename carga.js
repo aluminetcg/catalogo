@@ -151,6 +151,14 @@
     '.wrap{position:fixed;inset:0;background:#f4f2ec;color:#1d2330;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}' +
     '#cnt{display:flex;gap:6px;align-items:center;font-size:12px;margin-left:auto}#cnt b{color:#fdba74}#cnt input{width:92px;padding:5px 7px;border-radius:8px;border:0;font:inherit;font-size:12px}#cnt #cmc{width:46px}#cnt button{font:inherit;font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}' +
     '#upd{font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}#upd.pend{background:#ea580c;border-color:#ea580c;font-weight:600}#upd:disabled{opacity:.6;cursor:default}' +
+    '#cobb{font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}' +
+    '#cob{flex:1;overflow:auto;padding:16px;max-width:1100px;width:100%;margin:0 auto}' +
+    '.cbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.cbar input[type=search]{flex:1 1 240px;padding:9px 11px;border:1.5px solid #e3dfd3;border-radius:9px;font:inherit}' +
+    '.ctot{font-size:15px}.ctot b{font-size:20px;color:#c2410c}' +
+    '.cli{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:8px;overflow:hidden}' +
+    '.clh{display:flex;gap:12px;align-items:center;padding:11px 14px;cursor:pointer}.clh:hover{background:#fbf7ef}.clh div{flex:1;min-width:0}.clh small{color:#6a7080}.clh b.m{font-size:16px;white-space:nowrap}' +
+    '.cli table{width:100%;border-collapse:collapse;font-size:13px}.cli td{padding:6px 14px;border-top:1px solid #f0ece2}.cli td.r{text-align:right;white-space:nowrap}.cli a{color:#c2410c}' +
+    '.clf{display:flex;justify-content:space-between;padding:9px 14px;background:#fbf7ef;font-size:14px}' +
     'header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#1d2330;color:#fff}' +
     'header b{font-size:16px;margin-right:6px}header b span{color:#fb923c}' +
     'header input,header select{padding:9px 11px;border-radius:9px;border:0;font:inherit;font-size:15px}' +
@@ -195,14 +203,14 @@
     '.log{font-size:12px;color:#6a7080;border-top:1px solid #e3dfd3;padding-top:10px}.log a{color:#c2410c}' +
     '@media (max-width:900px){main{grid-template-columns:1fr}aside{border-left:0;border-top:1px solid #e3dfd3;max-height:60vh}}' +
     '</style>' +
-    '<div class="wrap"><header>' +
+    '<div class="wrap" id="wrap"><header>' +
     '<b>ALUMINE<span>TCG</span> \u00b7 carga r\u00e1pida</b>' +
     '<select id="lang"><option value="all">Pok\u00e9mon Ingl\u00e9s + Japon\u00e9s + Chino</option><option value="en">Pok\u00e9mon Ingl\u00e9s</option><option value="jp">Pok\u00e9mon Japon\u00e9s</option><option value="cn">Pok\u00e9mon Chino (a mano)</option><option value="mtg">Magic</option><option value="mv">Marvel y DC vintage (a mano)</option><option value="comic">C\u00f3mics en ingl\u00e9s (Metron)</option><option value="cdd">Pok\u00e9mon Carddass / Topsun / Topps (a mano)</option></select>' +
     '<input id="q" type="search" placeholder="N\u00famero y/o nombre: 143/128, kommo-o 143, charizard 151\u2026" autocomplete="off">' +
     '<label>Precio = TCG \u00d7 d\u00f3lar \u00d7 <input id="mult" type="number" step="0.05" min="0.1"></label>' +
     '<label id="dolar"></label>' +
-    '<span id="cnt"></span><button id="upd" title="Manda las \u00faltimas 100 publicaciones al buscador de la tienda">\u27f3 Actualizar cat\u00e1logo</button><button class="x" title="Cerrar">\u00d7</button></header>' +
-    '<main><section id="res"><div class="msg">Cargando\u2026</div></section>' +
+    '<span id="cnt"></span><button id="cobb" title="Cobros pendientes agrupados por cliente">\ud83d\udcb0 Cobros</button><button id="upd" title="Manda las \u00faltimas 100 publicaciones al buscador de la tienda">\u27f3 Actualizar cat\u00e1logo</button><button class="x" title="Cerrar">\u00d7</button></header>' +
+    '<div id="cob" hidden></div><main id="main"><section id="res"><div class="msg">Cargando\u2026</div></section>' +
     '<aside id="det"><div class="hint">Busc\u00e1 una carta y tocala para cargarla.</div></aside></main></div>';
   var $ = function (s) { return root.querySelector(s); };
   $("#lang").value = S.lang; $("#mult").value = S.mult;
@@ -1058,6 +1066,76 @@
     }
     b.disabled = false; b.textContent = "\u27f3 Actualizar cat\u00e1logo";
   };
+  // ---- cobros pendientes por cliente: Empretienda solo lista las \u00f3rdenes; ac\u00e1 se agrupan y se suman por cliente
+  var COB = { list: null, abierto: {}, fuera: {}, esperando: false, q: "" };
+  function cobVal(o, keys) { for (var i = 0; i < keys.length; i++) { var v = o[keys[i]]; if (v != null && v !== "" && typeof v !== "object") return v; } return ""; }
+  function cobBusca(o, re) {
+    for (var k in o) { var v = o[k]; if (re.test(k) && v != null && v !== "" && typeof v !== "object") return v; }
+    for (var k2 in o) { var w = o[k2]; if (w && typeof w === "object" && !Array.isArray(w)) { var x = cobBusca2(w, re); if (x !== "") return x; } }
+    return "";
+  }
+  function cobBusca2(o, re) { for (var k in o) { var v = o[k]; if (re.test(k) && v != null && v !== "" && typeof v !== "object") return v; } return ""; }
+  function cobDatos(o) {
+    var cl = o.cliente && typeof o.cliente === "object" ? o.cliente : {};
+    var nom = [cobVal(cl, ["cl_nombre", "nombre"]) || cobVal(o, ["cl_nombre", "v_facturacion_nombre", "v_envio_nombre", "v_nombre"]),
+               cobVal(cl, ["cl_apellido", "apellido"]) || cobVal(o, ["cl_apellido", "v_facturacion_apellido", "v_envio_apellido", "v_apellido"])].filter(Boolean).join(" ")
+      || cobBusca(o, /nombre/i) || "(sin nombre)";
+    var mail = String(cobVal(cl, ["cl_email", "email"]) || cobVal(o, ["cl_email", "v_email", "v_envio_email", "v_facturacion_email"]) || cobBusca(o, /e?mail/i) || "").trim();
+    var tot = +cobVal(o, ["v_monto_total", "v_total", "total", "v_monto_final"]);
+    if (!tot) { var env = +(cobVal(o, ["v_metodo_envio_costo", "v_envio_costo", "v_costo_envio", "costo_envio", "shipment_price"]) || cobBusca(o, /costo.*envio|envio.*(costo|precio|monto)/i) || 0); tot = (+cobVal(o, ["v_monto", "monto"]) || 0) + env; }
+    return { n: o.v_numero || o.number || o.id, f: String(cobVal(o, ["v_fecha", "created_at", "fecha"]) || ""), est: o.v_estado_pago, nom: nom.replace(/\s+/g, " ").trim(), mail: mail, tot: Math.round(tot * 100) / 100, raw: o };
+  }
+  async function cobCargar() {
+    var box = $("#cob"); box.innerHTML = '<div class="msg">Trayendo las ventas sin archivar del \u00faltimo a\u00f1o\u2026</div>';
+    var f = function (d) { return d.toISOString().slice(0, 19).replace("T", " "); };
+    var desde = f(new Date(Date.now() - 365 * 864e5)), hasta = f(new Date(Date.now() + 864e5)), todo = [], vistos = {}, prim = null;
+    try {
+      for (var pg = 0; pg < 60; pg++) {
+        var d = await api("/venta?page=" + pg + "&v_archivada=0&desde=" + encodeURIComponent(desde) + "&hasta=" + encodeURIComponent(hasta));
+        var arr = Array.isArray(d) ? d : (d && (d.ventas || d.data || d.rows || d.items)) || [];
+        if (!arr.length) break;
+        var k0 = arr[0].v_numero || arr[0].id; if (k0 === prim) break; prim = k0;       // la API no pagina: ya tengo todo
+        var nuevos = 0;
+        arr.forEach(function (o) { var k = o.v_numero || o.id || JSON.stringify(o).length + "_" + todo.length; if (!vistos[k]) { vistos[k] = 1; todo.push(o); nuevos++; } });
+        if (!nuevos) break;
+        box.innerHTML = '<div class="msg">Trayendo ventas\u2026 ' + todo.length + "</div>";
+      }
+      COB.list = todo.map(cobDatos);
+      cobPintar();
+    } catch (e) { box.innerHTML = '<div class="msg err">No pude traer las ventas: ' + esc(e.message) + "</div>"; }
+  }
+  function cobPintar() {
+    var box = $("#cob"); if (!COB.list) return;
+    var pend = COB.list.filter(function (v) { return v.est === 0 || (COB.esperando && v.est === -1); });
+    var grupos = {};
+    pend.forEach(function (v) { var k = (v.mail || norm(v.nom)).toLowerCase(); (grupos[k] = grupos[k] || { k: k, nom: v.nom, mail: v.mail, vs: [] }).vs.push(v); });
+    var gs = Object.keys(grupos).map(function (k) { var g = grupos[k]; g.tot = g.vs.reduce(function (a, v) { return a + v.tot; }, 0); return g; })
+      .filter(function (g) { var q = norm(COB.q); return !q || norm(g.nom + " " + g.mail + " " + g.vs.map(function (v) { return v.n; }).join(" ")).indexOf(q) >= 0; })
+      .sort(function (a, b) { return b.tot - a.tot; });
+    var totAll = pend.reduce(function (a, v) { return a + v.tot; }, 0);
+    var html = '<div class="cbar"><div class="ctot">Pendiente de cobro: <b>' + money(totAll) + "</b> \u00b7 " + pend.length + " \u00f3rdenes \u00b7 " + Object.keys(grupos).length + " clientes</div>" +
+      '<input type="search" id="cobq" placeholder="Buscar cliente, email o n\u00famero de orden" value="' + esc(COB.q) + '">' +
+      '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="cobesp"' + (COB.esperando ? " checked" : "") + '> Incluir \u201cEsperando pago\u201d</label>' +
+      '<button class="sec" id="cobre">Actualizar</button><button class="sec" id="cobx">Volver a la carga</button></div>';
+    html += gs.length ? gs.map(function (g) {
+      var ab = COB.abierto[g.k], selT = g.vs.reduce(function (a, v) { return a + (COB.fuera[v.n] ? 0 : v.tot); }, 0);
+      return '<div class="cli"><div class="clh" data-k="' + esc(g.k) + '"><span>' + (ab ? "\u25be" : "\u25b8") + '</span><div><b>' + esc(g.nom) + "</b><br><small>" + esc(g.mail || "sin email") + " \u00b7 " + g.vs.length + " orden" + (g.vs.length === 1 ? "" : "es") + '</small></div><b class="m">' + money(g.tot) + "</b></div>" +
+        (ab ? "<table>" + g.vs.sort(function (a, b) { return a.f < b.f ? -1 : 1; }).map(function (v) {
+          return '<tr><td style="width:30px"><input type="checkbox" data-n="' + esc(v.n) + '"' + (COB.fuera[v.n] ? "" : " checked") + '></td><td><a target="_blank" rel="noopener" href="https://panel.empretienda.com/listado-de-ventas/orden/' + encodeURIComponent(v.n) + '">#' + esc(v.n) + "</a></td><td>" + esc(v.f.slice(0, 16)) + "</td><td>" + (v.est === -1 ? "Esperando pago" : "Pendiente") + '</td><td class="r">' + money(v.tot) + "</td></tr>";
+        }).join("") + '</table><div class="clf"><span>Seleccionadas</span><b>' + money(selT) + "</b></div>" : "") + "</div>";
+    }).join("") : '<div class="msg">' + (pend.length ? "Ning\u00fan cliente coincide con la b\u00fasqueda." : "No hay cobros pendientes. \ud83c\udf89") + "</div>";
+    if (COB.list.length) html += '<details style="margin-top:14px;font-size:12px;color:#6a7080"><summary>Datos de una orden (para revisar si el total o el nombre no coinciden)</summary><pre style="white-space:pre-wrap;font-size:11px">' + esc(JSON.stringify(COB.list[0].raw, null, 1).slice(0, 4000)) + "</pre></details>";
+    box.innerHTML = html;
+    $("#cobq").oninput = function () { COB.q = this.value; var pos = this.selectionStart; cobPintar(); var i = $("#cobq"); i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} };
+    $("#cobesp").onchange = function () { COB.esperando = this.checked; cobPintar(); };
+    $("#cobre").onclick = cobCargar;
+    $("#cobx").onclick = cobCerrar;
+    box.querySelectorAll(".clh").forEach(function (h) { h.onclick = function () { COB.abierto[h.dataset.k] = !COB.abierto[h.dataset.k]; cobPintar(); }; });
+    box.querySelectorAll("input[data-n]").forEach(function (c) { c.onchange = function () { COB.fuera[c.dataset.n] = !c.checked; cobPintar(); }; });
+  }
+  function cobAbrir() { $("#main").hidden = true; $("#cob").hidden = false; if (!COB.list) cobCargar(); else cobPintar(); }
+  function cobCerrar() { $("#cob").hidden = true; $("#main").hidden = false; }
+  $("#cobb").onclick = function () { $("#cob").hidden ? cobAbrir() : cobCerrar(); };
   function renderLog() {
     pintarUpd();
     var el = $("#log"); if (!el) return;
