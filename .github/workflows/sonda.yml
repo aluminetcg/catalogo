@@ -7,16 +7,12 @@ jobs:
       - shell: python
         run: |
           import requests, re
-          h = requests.get("https://panel.empretienda.com/", headers={"User-Agent": "Mozilla/5.0"}).text
-          js = sorted(set(re.findall(r'src="([^"]+\.js)"', h)))
-          print(js)
-          seen = set()
-          def scan(u, depth=0):
-              if u in seen or depth > 1: return
-              seen.add(u)
-              u2 = u if u.startswith("http") else "https://panel.empretienda.com" + ("" if u.startswith("/") else "/") + u
-              t = requests.get(u2).text
-              for m in sorted(set(re.findall(r'["`](/(?:venta|ventas|orden|ordenes|order|cliente|clientes|pago)[a-zA-Z0-9_/\-?=&${}.]*)["`]', t))): print(u, m)
-              for m in sorted(set(re.findall(r'(?:estado|status)_?(?:pago|venta)[^,;]{0,80}', t)))[:30]: print("  ~", m)
-              for c in set(re.findall(r'(static/js/[\w.\-]+\.js)', t)): scan("/" + c, depth + 1)
-          for u in js: scan(u)
+          t = requests.get("https://panel.empretienda.com/assets/index-CLg1nii2.js").text
+          def ctx(pat, n=6, w=260):
+              for m in list(re.finditer(pat, t))[:n]:
+                  print("==", pat, ":", t[max(0, m.start()-w): m.end()+w].replace("\n", " "))
+          ctx(r'estado_pago\(t\)\{switch', 2, 500)
+          ctx(r'["`]/ventas', 6, 350)
+          ctx(r'["`]/venta/', 4, 250)
+          ctx(r'v_monto|v_total', 4, 150)
+          ctx(r'cliente_nombre|c_nombre', 3, 150)
