@@ -1089,17 +1089,25 @@
   async function cobCargar() {
     var box = $("#cob"); box.innerHTML = '<div class="msg">Trayendo todas las ventas sin archivar\u2026</div>';
     var f = function (d) { return d.toISOString().slice(0, 19).replace("T", " "); };
-    var desde = "2015-01-01 00:00:00", hasta = f(new Date(Date.now() + 864e5)), todo = [], vistos = {}, prim = null;
+    // Empretienda no acepta rangos muy largos: se piden tramos de a 360 d\u00edas hacia atr\u00e1s hasta que dos tramos seguidos vengan vac\u00edos
+    var todo = [], vistos = {}, vacios = 0, hastaT = Date.now() + 864e5;
     try {
-      for (var pg = 0; pg < 60; pg++) {
-        var d = await api("/venta?page=" + pg + "&v_archivada=0&desde=" + encodeURIComponent(desde) + "&hasta=" + encodeURIComponent(hasta));
-        var arr = Array.isArray(d) ? d : (d && (d.ventas || d.data || d.rows || d.items)) || [];
-        if (!arr.length) break;
-        var k0 = arr[0].v_numero || arr[0].id; if (k0 === prim) break; prim = k0;       // la API no pagina: ya tengo todo
-        var nuevos = 0;
-        arr.forEach(function (o) { var k = o.v_numero || o.id || JSON.stringify(o).length + "_" + todo.length; if (!vistos[k]) { vistos[k] = 1; todo.push(o); nuevos++; } });
-        if (!nuevos) break;
-        box.innerHTML = '<div class="msg">Trayendo ventas\u2026 ' + todo.length + "</div>";
+      for (var tramo = 0; tramo < 12 && vacios < 2; tramo++) {
+        var desdeT = hastaT - 360 * 864e5, enTramo = 0, prim = null;
+        for (var pg = 0; pg < 60; pg++) {
+          var d;
+          try { d = await api("/venta?page=" + pg + "&v_archivada=0&desde=" + encodeURIComponent(f(new Date(desdeT))) + "&hasta=" + encodeURIComponent(f(new Date(hastaT)))); }
+          catch (e) { if (tramo === 0) throw e; d = []; vacios = 2; }        // fecha anterior a la tienda: termin\u00f3
+          var arr = Array.isArray(d) ? d : (d && (d.ventas || d.data || d.rows || d.items)) || [];
+          if (!arr.length) break;
+          var k0 = arr[0].v_numero || arr[0].id; if (k0 === prim) break; prim = k0;
+          var nuevos = 0;
+          arr.forEach(function (o) { var k = o.v_numero || o.id; if (!vistos[k]) { vistos[k] = 1; todo.push(o); nuevos++; enTramo++; } });
+          if (!nuevos) break;
+          box.innerHTML = '<div class="msg">Trayendo ventas\u2026 ' + todo.length + "</div>";
+        }
+        vacios = enTramo ? 0 : vacios + 1;
+        hastaT = desdeT;
       }
       COB.list = todo.map(cobDatos);
       cobPintar();
