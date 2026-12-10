@@ -1,0 +1,22 @@
+name: sonda (temporal)
+on: workflow_dispatch
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: python
+        run: |
+          import requests, re
+          h = requests.get("https://panel.empretienda.com/", headers={"User-Agent": "Mozilla/5.0"}).text
+          js = sorted(set(re.findall(r'src="([^"]+\.js)"', h)))
+          print(js)
+          seen = set()
+          def scan(u, depth=0):
+              if u in seen or depth > 1: return
+              seen.add(u)
+              u2 = u if u.startswith("http") else "https://panel.empretienda.com" + ("" if u.startswith("/") else "/") + u
+              t = requests.get(u2).text
+              for m in sorted(set(re.findall(r'["`](/(?:venta|ventas|orden|ordenes|order|cliente|clientes|pago)[a-zA-Z0-9_/\-?=&${}.]*)["`]', t))): print(u, m)
+              for m in sorted(set(re.findall(r'(?:estado|status)_?(?:pago|venta)[^,;]{0,80}', t)))[:30]: print("  ~", m)
+              for c in set(re.findall(r'(static/js/[\w.\-]+\.js)', t)): scan("/" + c, depth + 1)
+          for u in js: scan(u)
