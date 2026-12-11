@@ -341,7 +341,8 @@
     if (STKlive[c[0]]) return STKlive[c[0]];
     var idx = STK && STK[c.L]; if (!idx) return null;
     var nm = norm(cardName(c[1]).replace(/\(.*?\)/g, "")); if (!nm) return null;
-    var hits = (idx[c.dex ? "" : nnum(c[2])] || []).filter(function (x) {
+    var pn = promoNum(c);       // promos: la tienda puede tenerlas como "036" o como "MEP036"
+    var hits = (idx[c.dex ? "" : nnum(c[2])] || []).concat(pn !== String(c[2] || "") ? idx[nnum(pn)] || [] : []).filter(function (x) {
       if (c.dex && (" " + x[0] + " ").indexOf(" no " + c[2].slice(3) + " ") < 0 && x[0].indexOf(norm(setName(setOf(c)))) < 0) return false;    // japonesa vieja: mismo No. o mismo set
       return (" " + x[0] + " ").indexOf(" " + nm + " ") >= 0 && (c.L !== "mv" || x[0].indexOf(norm(setName(setOf(c))).split(" ").slice(-2).join(" ")) >= 0);
     });
@@ -625,6 +626,16 @@
   }
 
   // ------------------------------------------------------------------ detalle
+  // promos en ingl\u00e9s: el n\u00famero lleva el prefijo del set como en la carta ("036" -> "MEP036")
+  var PROMO_PREF = [[/mega evolution/i, "MEP"], [/scarlet|violet|\bsv\b/i, "SVP"], [/sword|shield|swsh/i, "SWSH"], [/sun (&|and) moon|\bsm\b/i, "SM"], [/\bxy\b/i, "XY"], [/black (&|and) white|\bbw\b/i, "BW"], [/heartgold|hgss/i, "HGSS"], [/diamond (&|and) pearl|\bdp\b/i, "DP"]];
+  function promoNum(c) {
+    var n = String(c[2] || "");
+    if (c.L !== "en" || !/^\d+$/.test(n)) return n;
+    var sn = setName(setOf(c)) + " " + (setOf(c) || "");
+    if (!/promo/i.test(sn + " " + (c[4] || ""))) return n;
+    for (var i = 0; i < PROMO_PREF.length; i++) if (PROMO_PREF[i][0].test(sn)) return PROMO_PREF[i][1] + n;
+    return n;
+  }
   function titleFor(c, catId) {
     var cat = S.cats.filter(function (x) { return x.id == catId; })[0];
     if (c.L === "cdd" && /topps/i.test(c.year || "")) return [c[1], c[2] && "#" + c[2], c.prism && "Foil", "Pokemon", c.year.replace(/^Topps (\w+) 1999$/, "1999 Topps $1")].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);   // "Professor Oak #TV7 Foil Pokemon 1999 Topps TV"
@@ -645,7 +656,7 @@
     var ed = /1st edition/i.test(pk) ? "1st Edition" : /unlimited/i.test(pk) ? "Unlimited" : "";
     if (ed && new RegExp(ed, "i").test(set + " " + c[1])) ed = "";
     if (!holo && ed && /holo/i.test(pk) && !/holo/i.test(c[4] || "") && !/holo/i.test(c[1])) ed += " Holo";
-    return [cardName(c[1]), BASICAS[c[4]] ? "" : c[4], c[2], holo, ed, set, jap].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);
+    return [cardName(c[1]), BASICAS[c[4]] ? "" : c[4], promoNum(c), holo, ed, set, jap].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 80);
   }
   function catOptions(sel, L) {
     var rootRe = ROOTS[L], f = MAN[L] ? "path" : "root";
