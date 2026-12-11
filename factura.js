@@ -158,15 +158,35 @@
   function iniciar() {
     if (!TOKEN) return pedirToken();
     var o = leerOrden();
-    if (!o.venta) {
-      pantalla('<h2>Facturar</h2><p>No encontré la orden en esta pantalla. Abrí el detalle de una venta (donde dice <b>Orden #…</b>) y tocá de nuevo el marcador.</p><div class="btns"><button data-cerrar>Cerrar</button></div>');
-      return;
-    }
+    if (!o.venta) return ultimas();       // fuera de una orden: muestra las últimas facturadas
     pantalla('<h2>Orden #' + esc(o.venta) + '</h2><div class="msg info">Revisando si ya tiene factura…</div>');
     gh(carpeta() + "/venta-" + o.venta + ".json", { raw: true, ok404: true }).then(function (b) {
       if (!b) return opciones(o);
       return b.text().then(function (t) { yaFacturada(o, JSON.parse(t)); });
     })["catch"](function (e) { /token/i.test(e.message) ? pedirToken(e.message) : opciones(o, e.message); });
+  }
+
+  // últimas facturas emitidas (las ventas con número más alto, ordenadas por número de factura)
+  function ultimasDatos(n) {
+    return gh(carpeta()).then(function (fs) {
+      var vs = (fs || []).map(function (f) { var m = f.name.match(/^venta-(\d+)\.json$/); return m ? +m[1] : 0; }).filter(Boolean).sort(function (a, b) { return b - a; }).slice(0, n || 6);
+      return Promise.all(vs.map(function (v) { return gh(carpeta() + "/venta-" + v + ".json", { raw: true, ok404: true }).then(function (b) { return b ? b.text().then(function (t) { var f = JSON.parse(t); f.venta = v; return f; }) : null; }); }));
+    }).then(function (l) { return l.filter(Boolean).sort(function (a, b) { return b.nro - a.nro; }); });
+  }
+  function nroF(f) { return String(f.pto_vta).padStart(5, "0") + "-" + String(f.nro).padStart(8, "0"); }
+  function fechaF(f) { var x = String(f.fecha || ""); return x.length === 8 ? x.slice(6) + "/" + x.slice(4, 6) + "/" + x.slice(0, 4) : x; }
+  function ultimas() {
+    pantalla('<h2>Últimas facturas</h2><div class="msg info">Buscando…</div>');
+    ultimasDatos(8).then(function (l) {
+      pantalla('<div style="display:flex;justify-content:space-between;align-items:center"><h2>Últimas facturas</h2><button class="x" data-cerrar>×</button></div>' +
+        (ENT === "homo" ? '<div class="prueba">Modo PRUEBA (homologación)</div>' : "") +
+        (l.length ? '<div class="msg bien">La última facturada es la venta <b>#' + l[0].venta + "</b> (Factura C " + nroF(l[0]) + ", " + fechaF(l[0]) + ")</div>" +
+          '<table style="width:100%;border-collapse:collapse;font-size:13px">' + l.map(function (f) {
+            return '<tr style="border-top:1px solid #eee"><td style="padding:6px 4px"><b>#' + f.venta + '</b></td><td>' + nroF(f) + "</td><td>" + fechaF(f) + "</td><td>" + esc(f.nombre || "") + '</td><td style="text-align:right">' + plata(f.total) + '</td><td><button data-pdf="' + f.venta + '" style="padding:3px 8px;font-size:12px">PDF</button></td></tr>';
+          }).join("") + "</table>" : '<div class="msg info">Todavía no hay facturas.</div>') +
+        '<p class="sub" style="margin-top:12px">Para facturar, abrí el detalle de una venta (donde dice <b>Orden #…</b>) y tocá el marcador.</p><div class="btns"><button data-cerrar>Cerrar</button></div>');
+      root.querySelectorAll("[data-pdf]").forEach(function (b) { b.onclick = function () { bajarPdf("facturas/" + ENT + "/venta-" + b.dataset.pdf + ".pdf", b.dataset.pdf); }; });
+    })["catch"](function (e) { /token/i.test(e.message) ? pedirToken(e.message) : pantalla('<h2>Últimas facturas</h2><div class="msg err">' + esc(e.message) + '</div><div class="btns"><button data-cerrar>Cerrar</button></div>'); });
   }
 
   // primero: ¿con los datos del cliente o anónima?
@@ -176,11 +196,13 @@
     pantalla('<div style="display:flex;justify-content:space-between;align-items:center"><h2>Facturar orden #' + esc(o.venta) + '</h2><button class="x" data-cerrar>×</button></div>' +
       '<div class="sub">' + esc(o.nombre || "Cliente sin nombre") + " · " + plata(Math.round(t * 100) / 100) + "</div>" +
       (aviso ? '<div class="msg err">' + esc(aviso) + "</div>" : "") +
+      '<div class="sub" id="ultf" style="margin-top:4px">Última facturada: …</div>' +
       (ENT === "homo" ? '<div class="prueba">Modo PRUEBA (homologación): las facturas no tienen validez. Lo cambiás en el paso siguiente.</div>' : "") +
       '<button ' + big + ' id="cli"><b>👤 Con los datos del cliente</b><br><small>Nombre, ' + (o.doc ? (o.doc.length === 11 ? "CUIT " : "DNI ") + esc(o.doc) : "documento") + " y domicilio de la orden</small></button>" +
       '<button ' + big + ' id="anon"><b>🧾 Anónima (consumidor final)</b><br><small>Sin nombre ni documento — válido para ventas de menos de $10.000.000</small></button>' +
       '<button ' + big + ' id="sinenv"' + (o.items.some(function (it) { return it.d === "Envío"; }) ? "" : " hidden") + '><b>📦 Con datos del cliente, sin el envío</b><br><small>Si el envío lo cobra / factura el correo aparte</small></button>' +
       '<div class="btns"><button data-cerrar>Cancelar</button></div>');
+    ultimasDatos(3).then(function (l) { var e = root.getElementById("ultf"); if (e) e.innerHTML = l.length ? "Última facturada: venta <b>#" + l[0].venta + "</b> (" + fechaF(l[0]) + ")" : "Todavía no hay facturas"; })["catch"](function () { var e = root.getElementById("ultf"); if (e) e.remove(); });
     root.getElementById("cli").onclick = function () { formulario(o, aviso); };
     root.getElementById("anon").onclick = function () { o.nombre = "Consumidor final"; o.doc = ""; o.domicilio = ""; o.anon = true; formulario(o, aviso); };
     root.getElementById("sinenv").onclick = function () { o.items = o.items.filter(function (it) { return it.d !== "Envío"; }); o.total_pantalla = 0; formulario(o, aviso); };
