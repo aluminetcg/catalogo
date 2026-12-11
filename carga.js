@@ -281,7 +281,7 @@
     var ids = {};
     S.cats.forEach(function (c) { if (/gradead/i.test(c.path)) ids[c.id] = 1; });
     var cs = [p.idCategorias].concat(p.categorias_secundarias || [], (p.categorias || []).map(function (x) { return x && (x.idCategorias || x); }));
-    return cs.some(function (x) { return ids[x]; });
+    return cs.some(function (x) { return ids[x]; }) || (STK && (STK._grad || []).indexOf(p.idProductos) >= 0);
   }
   function cnKey(c) { var t = String(c[2]).split("/")[1]; return "cn|" + (t ? "/" + nnum(t) : "promo"); }
   // chino solo con n\u00famero: busca ese n\u00famero en la tienda y muestra lo que ya ten\u00e9s cargado

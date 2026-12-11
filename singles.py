@@ -212,8 +212,10 @@ def stock_index():
         return "/".join(out)
 
     LANG = {("Pokémon", "Inglés"): "en", ("Pokémon", ""): "en", ("Pokémon", "Japonés"): "jp", ("Pokémon", "Chino"): "cn"}
-    idx = {}
+    idx = {"_grad": []}           # ids de las gradeadas: la carga rápida no las ofrece para sumar stock ni republicar
     for r in json.loads((HERE / "data" / "cards.json").read_text(encoding="utf-8"))["cards"]:
+        if r.get("kind") == "Gradeadas":
+            idx["_grad"].append(r.get("id"))
         lg = "mtg" if r.get("game") == "Magic" else "mv" if r.get("game") == "Marvel y DC" else LANG.get((r.get("game"), r.get("lang") or ""))
         if not lg or r.get("kind") == "Gradeadas":       # las gradeadas son únicas: no cuentan como stock de la carta
             continue
@@ -224,7 +226,7 @@ def stock_index():
         idx.setdefault(lg, {}).setdefault(nnum(num), []).append([nrm(r.get("title")), int(r.get("stock") or 0)])
     f = OUT / "stock.json"
     f.write_text(json.dumps(idx, ensure_ascii=False, separators=(",", ":")))
-    print(f"Stock para la vista rápida: {sum(len(l) for d in idx.values() for l in d.values())} publicaciones ({f.stat().st_size // 1024} KB)")
+    print(f"Stock para la vista rápida: {sum(len(l) for k, d in idx.items() if k != "_grad" for l in d.values())} publicaciones, {len(idx["_grad"])} gradeadas ({f.stat().st_size // 1024} KB)")
 
 
 def main():
