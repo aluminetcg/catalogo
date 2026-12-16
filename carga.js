@@ -686,6 +686,43 @@
     var r = refsFor(c)[0];
     return r ? '<div class="refw"><img loading="lazy" src="' + IMG(r[0], 200) + '" alt=""><span>referencia</span></div>' : "";
   }
+  // ---- chinas: foto de PokeOS (pokeos.com nos dio permiso para usar sus im\u00e1genes). Se elige el set y el n\u00famero.
+  var PKOS = null;
+  function pkosUrl(id, n) { return "https://s3.pokeos.com/pokeos-uploads/tcg/chn/" + id + "/" + n + ".webp"; }
+  async function pintarPokeos(c) {
+    var box = $("#pkos"); if (!box) return;
+    try { PKOS = PKOS || (await fetch(PAGES + "data/pokeos_cn_sets.json?t=" + Math.floor(Date.now() / 864e5)).then(function (r) { return r.json(); })).sets; } catch (e) { return; }
+    if (S.sel !== c || !(box = $("#pkos"))) return;
+    // set que m\u00e1s se parece a la categor\u00eda o al nombre de la carta
+    var ref = norm(($("#ca") && $("#ca").selectedOptions[0] ? $("#ca").selectedOptions[0].textContent : "") + " " + (c[1] || "")), best = "", bs = 0;
+    PKOS.forEach(function (st) { var w = norm(st[2]).split(" ").filter(function (x) { return x.length > 1; }), k = w.filter(function (x) { return ref.indexOf(x) >= 0; }).length / (w.length || 1) + (st[1] && ref.indexOf(norm(st[1])) >= 0 ? 1 : 0); if (k > bs) { bs = k; best = st[0]; } });
+    var num = String(c[2] || "").split("/")[0].replace(/^0+(?=\d)/, "");
+    box.innerHTML = '<div class="hint" style="margin-top:6px"><b>Foto de PokeOS</b> (con su permiso): eleg\u00ed el set y el n\u00famero.</div>' +
+      '<div class="row"><label>Set<select id="pkset">' + PKOS.map(function (st) { return '<option value="' + st[0] + '"' + (st[0] === best && bs >= 0.5 ? " selected" : "") + ">" + esc(st[2] + (st[1] ? " (" + st[1] + ")" : "") + " \u00b7 " + st[6].slice(0, 4)) + "</option>"; }).join("") + '</select></label><label style="flex:0 0 80px">N\u00famero<input id="pknum" value="' + esc(num) + '"></label></div>' +
+      '<div style="display:flex;gap:10px;align-items:flex-start;margin-top:6px"><img id="pkimg" alt="" style="width:110px;border-radius:6px;background:#f1eee6;min-height:60px"><div><button class="sec" id="pkuse">Usar esta foto</button><div class="hint" id="pkmsg"></div></div></div>';
+    var ver = function () {
+      var id = $("#pkset").value, n = $("#pknum").value.replace(/^0+(?=\d)/, "").trim();
+      $("#pkmsg").textContent = ""; $("#pkuse").disabled = !n;
+      if (!n) { $("#pkimg").removeAttribute("src"); return; }
+      $("#pkimg").onerror = function () { $("#pkmsg").textContent = "PokeOS no tiene esa carta en ese set."; $("#pkuse").disabled = true; };
+      $("#pkimg").src = pkosUrl(id, n);
+    };
+    $("#pkset").onchange = ver; $("#pknum").oninput = ver; ver();
+    $("#pkuse").onclick = async function () {
+      var b = this; b.disabled = true; $("#pkmsg").textContent = "Bajando\u2026";
+      try {
+        var blob = await fetch(pkosUrl($("#pkset").value, $("#pknum").value.replace(/^0+(?=\d)/, "").trim())).then(function (r) { if (!r.ok) throw new Error("no est\u00e1"); return r.blob(); });
+        var bmp = await createImageBitmap(blob), cv = document.createElement("canvas"); cv.width = bmp.width; cv.height = bmp.height;
+        cv.getContext("2d").drawImage(bmp, 0, 0);
+        var jpg = await new Promise(function (res) { cv.toBlob(res, "image/jpeg", 0.92); });       // la tienda prefiere JPG
+        if (S.sel !== c) return;
+        setOwn(new File([jpg], "pokeos.jpg", { type: "image/jpeg" }));
+        if ($("#uf")) $("#uf").checked = false;
+        $("#pkmsg").textContent = "Lista: se va a subir esta foto.";
+      } catch (e) { $("#pkmsg").textContent = "No pude bajar la foto: " + e.message; }
+      b.disabled = false;
+    };
+  }
   async function pintarRefs(c) {
     var box = $("#refs"); if (!box) return;
     if (!S.idx.jp) { box.innerHTML = '<div class="hint">Buscando foto de referencia\u2026</div>'; try { await loadIndex("jp", true); await loadIndex("en", true); S.refIdx = null; } catch (e) {} }
@@ -704,6 +741,7 @@
     var rzs = RZ.indexOf(c[4]) >= 0 ? RZ : RZ.concat([c[4]]);
     $("#det").innerHTML = '<img class="big" id="big" alt="" hidden><div class="nof" id="nof">Sin foto (es opcional).<br>Peg\u00e1 (Ctrl+V), arrastr\u00e1 o eleg\u00ed una foto si quer\u00e9s ponerle.</div>' +
       (L === "cn" || L === "comic" ? '<div id="refs"></div>' : "") +
+      (L === "cn" ? '<div id="pkos"></div>' : "") +
       '<div class="foto"><label class="sec">Elegir foto<input id="own" type="file" accept="image/*" multiple hidden></label>' +
       '<button class="sec" id="rmown" hidden>Sacar la foto</button><span id="fotoinfo"></span></div>' +
       '<div class="xs"><div id="xs"></div><label class="sec mas">+ M\u00e1s fotos<input id="xf" type="file" accept="image/*" multiple hidden></label></div>' +
@@ -742,7 +780,7 @@
     $("#xf").onchange = function () { if (this.files && this.files.length) agregarFotos(this.files, false); this.value = ""; };
     pintarExtras();
     $("#rmown").onclick = function () { setOwn(null); };
-    if (L === "cn") pintarRefs(c);
+    if (L === "cn") { pintarRefs(c); pintarPokeos(c); }
     if (L === "comic" && c.mid) pintarComic(c);
     else if (L === "comic") $("#refs").innerHTML = '<div class="hint">Cargado a mano: no est\u00e1 en Metron, revis\u00e1 serie, n\u00famero y t\u00edtulo.</div>';
     renderLog();
