@@ -7,12 +7,13 @@ jobs:
       - shell: python
         run: |
           import requests, re, json
-          H = {"User-Agent": "Mozilla/5.0 (ALUMINETCG, permiso de PokeOS)"}
-          t = requests.get("https://www.pokeos.com/es/tcg/chn/sv/598/white-flare", headers=H, timeout=60).text
-          i = t.find("/api/tcg/setInfo"); print("CTX", t[max(0,i-600):i+400])
-          js = re.findall(r'src="([^"]+\.js)"', t); print("JS", js)
-          for u in js:
-              u2 = u if u.startswith("http") else "https://www.pokeos.com" + u
-              b = requests.get(u2, headers=H, timeout=60).text
-              for m in sorted(set(re.findall(r'["`](/api/tcg/[A-Za-z0-9_/\-]+)', b)))[:60]: print("EP", m)
-              for m in sorted(set(re.findall(r'pokeos-uploads/tcg/[^"`\s]{0,80}', b)))[:20]: print("IMG", m)
+          H = {"User-Agent": "Mozilla/5.0 (ALUMINETCG, permiso de PokeOS)", "Accept": "application/json"}
+          r = requests.get("https://www.pokeos.com/api/tcg/setInfo?id=598", headers=H, timeout=60)
+          print("SI", r.status_code, r.headers.get("content-type"), len(r.text))
+          try:
+              d = r.json(); print("KEYS", list(d.keys()) if isinstance(d, dict) else type(d))
+              s = json.dumps(d, ensure_ascii=False); print("HEAD", s[:2500])
+          except Exception as e: print("NOJSON", r.text[:500])
+          b = requests.get("https://www.pokeos.com/assets/index-2tyxAMPO.js", headers=H, timeout=60).text
+          print("JSLEN", len(b))
+          for m in sorted(set(re.findall(r'api/tcg/[A-Za-z0-9_]+', b)))[:80]: print("EP", m)
