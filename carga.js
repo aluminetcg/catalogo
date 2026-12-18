@@ -1116,7 +1116,7 @@
     b.disabled = false; b.textContent = "\u27f3 Actualizar cat\u00e1logo";
   };
   // ---- cobros pendientes por cliente: Empretienda solo lista las \u00f3rdenes; ac\u00e1 se agrupan y se suman por cliente
-  var COB = { dias: +ls.get("cob-dias", 30) || 30, list: null, abierto: {}, fuera: {}, esperando: false, q: "" };
+  var COB = { dias: +ls.get("cob-periodo", 60) || 60, list: null, abierto: {}, fuera: {}, esperando: false, q: "" };
   function cobVal(o, keys) { for (var i = 0; i < keys.length; i++) { var v = o[keys[i]]; if (v != null && v !== "" && typeof v !== "object") return v; } return ""; }
   function cobBusca(o, re) {
     for (var k in o) { var v = o[k]; if (re.test(k) && v != null && v !== "" && typeof v !== "object") return v; }
@@ -1193,7 +1193,7 @@
       '<div class="ctot">' + (envios ? "Para enviar: <b>" + Object.keys(grupos).length + " paquete" + (Object.keys(grupos).length === 1 ? "" : "s") + "</b> \u00b7 " + pend.length + " \u00f3rdenes" : "Pendiente de cobro: <b>" + money(totAll) + "</b> \u00b7 " + pend.length + " \u00f3rdenes \u00b7 " + Object.keys(grupos).length + " clientes") + "</div>" +
       '<input type="search" id="cobq" placeholder="Buscar cliente, DNI o n\u00famero de orden" value="' + esc(COB.q) + '">' +
       (envios ? "" : '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="cobesp"' + (COB.esperando ? " checked" : "") + '> Incluir \u201cEsperando pago\u201d</label>') +
-      '<select id="cobdias" title="Cu\u00e1nto para atr\u00e1s traer las ventas" style="padding:8px;border-radius:9px;border:1.5px solid #e3dfd3;font:inherit">' + [[30, "\u00daltimo mes"], [90, "\u00daltimos 90 d\u00edas"], [180, "\u00daltimos 180 d\u00edas"]].map(function (o) { return '<option value="' + o[0] + '"' + (COB.dias === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>" +
+      '<select id="cobdias" title="Cu\u00e1nto para atr\u00e1s traer las ventas" style="padding:8px;border-radius:9px;border:1.5px solid #e3dfd3;font:inherit">' + [[30, "\u00daltimo mes"], [60, "\u00daltimos 60 d\u00edas"], [90, "\u00daltimos 90 d\u00edas"], [180, "\u00daltimos 180 d\u00edas"]].map(function (o) { return '<option value="' + o[0] + '"' + (COB.dias === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>" +
       '<button class="sec" id="cobre">Actualizar</button><button class="sec" id="cobx">Volver a la carga</button></div>';
     if (envios) {      // abonadas sin enviar: un paquete por cliente, con direcci\u00f3n y lo que va adentro; primero las que esperan hace m\u00e1s
       gs.forEach(function (g) { g.vs.sort(function (a, b) { return a.f < b.f ? -1 : 1; }); g.desde = g.vs[0].f; });
@@ -1230,7 +1230,7 @@
     $("#cobq").oninput = function () { COB.q = this.value; var pos = this.selectionStart; cobPintar(); var i = $("#cobq"); i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} };
     if ($("#cobesp")) $("#cobesp").onchange = function () { COB.esperando = this.checked; cobPintar(); };
     $("#cobre").onclick = cobCargar;
-    $("#cobdias").onchange = function () { COB.dias = +this.value; ls.set("cob-dias", COB.dias); cobCargar(); };
+    $("#cobdias").onchange = function () { COB.dias = +this.value; ls.set("cob-periodo", COB.dias); cobCargar(); };
     $("#cobx").onclick = cobCerrar;
     box.querySelectorAll(".clh").forEach(function (h) { h.onclick = function () { COB.abierto[h.dataset.k] = !COB.abierto[h.dataset.k]; cobPintar(); }; });
     box.querySelectorAll("input[data-n]").forEach(function (c) { c.onchange = function () { COB.fuera[c.dataset.n] = !c.checked; COB.conf = null; cobPintar(); }; });
