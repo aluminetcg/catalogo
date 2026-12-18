@@ -1066,12 +1066,20 @@
     var k = ls.get("contador", null); if (!k) return;
     if (!correccion) k.n += 1; k.u += u; k.v += v; ls.set("contador", k); pintarCnt();
   }
+  // costo del lote: cu\u00e1nto llev\u00e1s publicado contra lo que pagaste por el lote
+  function cntObjetivo(k) {
+    if (!k.costo) return "";
+    var pct = Math.round(k.v / k.costo * 100), dif = k.v - k.costo;
+    return ' \u00b7 <b style="color:' + (dif >= 0 ? "#4ade80" : "#fdba74") + '">' + pct + "% del costo</b> " +
+      (dif >= 0 ? '<span style="color:#4ade80">(+' + money(dif) + " arriba)</span>" : "<span>(faltan " + money(-dif) + ")</span>");
+  }
   function pintarCnt() {
     var el = $("#cnt"); if (!el) return;
     var k = ls.get("contador", null);
     if (!k) { el.innerHTML = '<button id="cntgo" title="Desde ahora suma todo lo que publiques">\u25b6 Empezar a contar</button>'; $("#cntgo").onclick = function () { ls.set("contador", { desde: Date.now(), n: 0, u: 0, v: 0 }); pintarCnt(); }; return; }
     var d = new Date(k.desde), p2 = function (x) { return (x < 10 ? "0" : "") + x; };
-    el.innerHTML = "<span>Desde " + p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ": <b>" + k.n + "</b> carga" + (k.n === 1 ? "" : "s") + " (" + k.u + " u.) \u00b7 <b>" + money(k.v) + "</b></span>" +
+    el.innerHTML = "<span>Desde " + p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ": <b>" + k.n + "</b> carga" + (k.n === 1 ? "" : "s") + " (" + k.u + " u.) \u00b7 <b>" + money(k.v) + "</b>" + cntObjetivo(k) + "</span>" +
+      '<input id="cco" type="number" min="0" step="1" placeholder="Costo del lote" title="Lo que te cost\u00f3 el lote: el contador te muestra cu\u00e1nto llev\u00e1s cargado contra ese costo"' + (k.costo ? ' value="' + k.costo + '"' : "") + ">" +
       '<input id="cmp" type="number" step="1" placeholder="$ a mano" title="Precio de algo que publicaste por afuera (negativo para corregir)"><input id="cmc" type="number" min="1" step="1" value="1" title="Cantidad"><button id="cms">Sumar</button>' +
       '<button id="cnt0" title="Vuelve a cero y empieza a contar desde ahora">Reiniciar</button><button id="cntx" title="Deja de contar">Parar</button>';
     var manual = function () {      // algo publicado por afuera de la carga r\u00e1pida
@@ -1080,6 +1088,7 @@
       contar(pr > 0 ? q : 0, pr * q, pr < 0);      // negativo: corrige el total sin sumar una carga
     };
     $("#cms").onclick = manual;
+    $("#cco").onchange = function () { var kk = ls.get("contador", null); if (!kk) return; kk.costo = Math.max(0, Math.round(+this.value) || 0); ls.set("contador", kk); pintarCnt(); };
     $("#cmp").onkeydown = $("#cmc").onkeydown = function (e) { if (e.key === "Enter") manual(); };
     $("#cnt0").onclick = function () { ls.set("contador", { desde: Date.now(), n: 0, u: 0, v: 0 }); pintarCnt(); };
     $("#cntx").onclick = function () { ls.set("contador", null); pintarCnt(); };
