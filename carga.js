@@ -733,6 +733,8 @@
       : '<div class="hint">No encontr\u00e9 una referencia en japon\u00e9s/ingl\u00e9s con ese nombre.</div>';
     box.querySelectorAll(".refs img").forEach(function (im) { im.onclick = function () { im.classList.toggle("zoom"); }; });
   }
+  // chinas: precio base seg\u00fan el tipo de carta (VMAX $2789; ex, EX, V y VSTAR $2259; el resto $629)
+  function precioCn(nombre) { var n = " " + String(nombre || "").toLowerCase() + " "; return /[\s-]vmax\s/.test(n) ? 2789 : /[\s-](ex|v|vstar)\s/.test(n) ? 2259 : 629; }
   function showDetailCn(c) {
     S.sel = c; S.own = null; S.extras = [];
     root.querySelectorAll(".t").forEach(function (t) { t.classList.toggle("on", (t.dataset.l === "comic" && (S.comRes || [])[+t.dataset.i] === c) || (t.dataset.l === "cn" && S.cnRes[+t.dataset.i] === c) || (t.dataset.pid !== undefined && t.dataset.pid == c[0])); });
@@ -753,7 +755,7 @@
       '<label>T\u00edtulo del producto<input id="ti" maxlength="80"></label>' +
       '<label>Categor\u00eda<select id="ca">' + catOptions(cat, L) + "</select></label>" +
       (L === "comic" || L === "cdd" ? '<div><a class="sec" id="pc" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Ver precio en PriceCharting \u2197</a> <span class="hint">se abre en otra pesta\u00f1a</span></div>' : "") +
-      '<div class="row"><label>Precio $<input id="pr" type="number" min="1" step="1" placeholder="a mano"' + (L === "cn" ? ' value="629"' : "") + '></label><label>Stock<input id="st" type="number" min="1" step="1" value="1"></label></div>' +
+      '<div class="row"><label>Precio $<input id="pr" type="number" min="1" step="1" placeholder="a mano"' + (L === "cn" ? ' value="' + precioCn(c[1]) + '"' : "") + '></label><label>Stock<input id="st" type="number" min="1" step="1" value="1"></label></div>' +
       '<button class="go" id="add">Cargar nueva</button>' +
       '<div id="out"></div><div id="ex" class="hint">Buscando si ya la ten\u00e9s cargada\u2026</div>' +
       '<div class="log" id="log"></div>';
@@ -772,7 +774,8 @@
       $("#nu").oninput = function () { c[2] = this.value.replace(/#/g, "").trim(); $("#ti").value = titleFor(c, $("#ca").value); $("#pc").href = pcLink(c); };
       if ($("#vr")) $("#vr").onchange = function () { c.variant = this.value; $("#ti").value = titleFor(c, $("#ca").value); };
     }
-    $("#nm").oninput = function () { c[1] = this.value.trim(); $("#ti").value = titleFor(c, $("#ca").value); if ($("#pc")) $("#pc").href = pcLink(c); clearTimeout(te); te = setTimeout(function () { $("#ex").innerHTML = "Buscando si ya la ten\u00e9s cargada\u2026"; existentes(c); }, 500); };
+    $("#pr").oninput = function () { this.dataset.mano = "1"; };       // si lo cambiaste a mano, ya no se pisa con el precio base
+    $("#nm").oninput = function () { c[1] = this.value.trim(); if (L === "cn" && !$("#pr").dataset.mano) $("#pr").value = precioCn(c[1]); $("#ti").value = titleFor(c, $("#ca").value); if ($("#pc")) $("#pc").href = pcLink(c); clearTimeout(te); te = setTimeout(function () { $("#ex").innerHTML = "Buscando si ya la ten\u00e9s cargada\u2026"; existentes(c); }, 500); };
     $("#rz").onchange = function () { c[4] = this.value; $("#ti").value = titleFor(c, $("#ca").value); };
     $("#ca").onchange = function () { $("#ti").value = titleFor(c, $("#ca").value); };
     $("#add").onclick = function () { crear(c); };
