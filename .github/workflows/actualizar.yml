@@ -68,11 +68,14 @@ jobs:
         env:
           PRECIOS_CLAVE: ${{ secrets.PRECIOS_CLAVE }}
         run: python precios.py
+      - name: Valor del stock
+        run: python inventario.py
       - name: Guardar datos en el repo (historial + respaldo)
         run: |
           git config user.name "catalogo-bot"
           git config user.email "catalogo-bot@users.noreply.github.com"
           git add data/cards.json
+          if [ -f data/inventario.json ]; then git add data/inventario.json; fi
           if [ -f data/precios.bin ]; then git add data/precios.bin; fi
           git diff --cached --quiet || git commit -m "Actualizar catálogo"
           git pull --rebase --autostash
@@ -82,6 +85,7 @@ jobs:
           mkdir -p _site/data
           cp index.html precios.html rarezas.html carga.html chino.html escaner.html tienda.js carga.js factura.js _site/
           cp data/cards.json data/pokeos_cn_sets.json _site/data/
+          if [ -f data/inventario.json ]; then cp data/inventario.json _site/data/; fi
           if [ -f data/set_icons.json ]; then cp data/set_icons.json _site/data/; fi
           echo "{\"v\": \"$(sha1sum data/cards.json | cut -c1-12)\"}" > _site/data/version.json
           if [ -f data/precios.bin ]; then cp data/precios.bin _site/data/; fi

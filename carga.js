@@ -151,6 +151,9 @@
     '.wrap{position:fixed;inset:0;background:#f4f2ec;color:#1d2330;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}' +
     '#cnt{display:flex;gap:6px;align-items:center;font-size:12px;margin-left:auto}#cnt b{color:#fdba74}#cnt input{width:92px;padding:5px 7px;border-radius:8px;border:0;font:inherit;font-size:12px}#cnt #cmc{width:46px}#cnt button{font:inherit;font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}' +
     '#upd{font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}#upd.pend{background:#ea580c;border-color:#ea580c;font-weight:600}#upd:disabled{opacity:.6;cursor:default}' +
+    '#invb{font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}' +
+    '.inv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}.inv div{background:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}.inv b{display:block;font-size:22px;color:#c2410c}.inv small{color:#6a7080}' +
+    '.invt{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;margin-bottom:14px;font-size:13px}.invt th{text-align:left;background:#fbf7ef;padding:8px 12px}.invt td{padding:6px 12px;border-top:1px solid #f0ece2}.invt td.r,.invt th.r{text-align:right;white-space:nowrap}' +
     '#cobb{font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #475066;background:#2a3142;color:#fff;cursor:pointer}' +
     '#cob{flex:1;overflow:auto;padding:16px;max-width:1100px;width:100%;margin:0 auto}' +
     '.cbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.cbar input[type=search]{flex:1 1 240px;padding:9px 11px;border:1.5px solid #e3dfd3;border-radius:9px;font:inherit}' +
@@ -209,7 +212,7 @@
     '<input id="q" type="search" placeholder="N\u00famero y/o nombre: 143/128, kommo-o 143, charizard 151\u2026" autocomplete="off">' +
     '<label>Precio = TCG \u00d7 d\u00f3lar \u00d7 <input id="mult" type="number" step="0.05" min="0.1"></label>' +
     '<label id="dolar"></label>' +
-    '<span id="cnt"></span><button id="cobb" title="Cobros pendientes agrupados por cliente">\ud83d\udcb0 Cobros / Env\u00edos</button><button id="upd" title="Manda las \u00faltimas 100 publicaciones al buscador de la tienda">\u27f3 Actualizar cat\u00e1logo</button><button class="x" title="Cerrar">\u00d7</button></header>' +
+    '<span id="cnt"></span><button id="invb" class="cobb2" title="Cu\u00e1nto vale todo el stock de la tienda">\ud83d\udcca Stock en $</button><button id="cobb" title="Cobros pendientes agrupados por cliente">\ud83d\udcb0 Cobros / Env\u00edos</button><button id="upd" title="Manda las \u00faltimas 100 publicaciones al buscador de la tienda">\u27f3 Actualizar cat\u00e1logo</button><button class="x" title="Cerrar">\u00d7</button></header>' +
     '<div id="cob" hidden></div><main id="main"><section id="res"><div class="msg">Cargando\u2026</div></section>' +
     '<aside id="det"><div class="hint">Busc\u00e1 una carta y tocala para cargarla.</div></aside></main></div>';
   var $ = function (s) { return root.querySelector(s); };
@@ -1264,9 +1267,31 @@
     var box = $("#cob");
     box.insertAdjacentHTML("afterbegin", '<div class="' + (err.length ? "err" : "ok") + '" style="margin-bottom:10px">' + (ok ? ok + " orden" + (ok === 1 ? "" : "es") + " de " + esc(g.nom) + " marcada" + (ok === 1 ? "" : "s") + " como abonada" + (ok === 1 ? "" : "s") + ". " : "") + (err.length ? "No se pudieron marcar: " + esc(err.join(" \u00b7 ")) : "") + "</div>");
   }
-  function cobAbrir() { $("#main").hidden = true; $("#cob").hidden = false; if (!COB.list) cobCargar(); else cobPintar(); }
-  function cobCerrar() { $("#cob").hidden = true; $("#main").hidden = false; }
-  $("#cobb").onclick = function () { $("#cob").hidden ? cobAbrir() : cobCerrar(); };
+  // ---- valor del stock de toda la tienda (lo arma la actualizaci\u00f3n del cat\u00e1logo en data/inventario.json)
+  async function invAbrir() {
+    $("#main").hidden = true; var box = $("#cob"); box.hidden = false; S.invOn = true;
+    box.innerHTML = '<div class="msg">Calculando\u2026</div>';
+    try {
+      var d = await fetch(PAGES + "data/inventario.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("todav\u00eda no est\u00e1: se arma en la pr\u00f3xima actualizaci\u00f3n del cat\u00e1logo"); return r.json(); });
+      var t = d.total, h = d.hist || [], prev = h.length > 1 ? h[h.length - 2] : null;
+      var tabla = function (tit, rows, max) {
+        return '<table class="invt"><tr><th>' + tit + '</th><th class="r">Unidades</th><th class="r">Productos</th><th class="r">Valor</th><th class="r">%</th></tr>' +
+          rows.slice(0, max || 99).map(function (r) { return "<tr><td>" + esc(r[0]) + '</td><td class="r">' + r[1].toLocaleString("es-AR") + '</td><td class="r">' + r[3].toLocaleString("es-AR") + '</td><td class="r"><b>' + money(r[2]) + '</b></td><td class="r">' + (t.v ? Math.round(r[2] / t.v * 1000) / 10 : 0) + "%</td></tr>"; }).join("") + "</table>";
+      };
+      box.innerHTML = '<div class="cbar"><div class="ctot"><b style="font-size:17px;color:inherit">Stock de toda la tienda</b> <small style="color:#6a7080">al ' + esc(d.fecha) + '</small></div><button class="sec" id="invx">Volver a la carga</button></div>' +
+        '<div class="inv"><div><small>Valor a precio de lista</small><b>' + money(t.v) + "</b>" + (prev ? "<small>" + (t.v - prev[2] >= 0 ? "+" : "\u2212") + money(Math.abs(t.v - prev[2])) + " desde " + esc(prev[0]) + "</small>" : "") + "</div>" +
+        "<div><small>Valor con transferencia</small><b>" + money(t.vt) + "</b></div>" +
+        "<div><small>Unidades en stock</small><b>" + t.u.toLocaleString("es-AR") + "</b><small>" + t.prod.toLocaleString("es-AR") + " productos con stock</small></div></div>" +
+        tabla("Juego", d.game) + tabla("Tipo de producto", d.kind) + tabla("Categor\u00eda (las 25 que m\u00e1s valen)", d.set, 25) +
+        (h.length > 1 ? '<table class="invt"><tr><th>D\u00eda</th><th class="r">Unidades</th><th class="r">Valor</th></tr>' + h.slice(-15).reverse().map(function (x) { return "<tr><td>" + esc(x[0]) + '</td><td class="r">' + x[1].toLocaleString("es-AR") + '</td><td class="r">' + money(x[2]) + "</td></tr>"; }).join("") + "</table>" : "") +
+        '<div class="hint">Stock \u00d7 precio de cada publicaci\u00f3n con stock, seg\u00fan la \u00faltima actualizaci\u00f3n del cat\u00e1logo. Guarda un registro por d\u00eda para ver c\u00f3mo cambia.</div>';
+    } catch (e) { box.innerHTML = '<div class="msg err">No pude traer el valor del stock: ' + esc(e.message) + '</div><div class="cbar"><button class="sec" id="invx">Volver a la carga</button></div>'; }
+    $("#invx").onclick = cobCerrar;
+  }
+  $("#invb").onclick = function () { S.invOn && !$("#cob").hidden ? cobCerrar() : invAbrir(); };
+  function cobAbrir() { S.invOn = false; $("#main").hidden = true; $("#cob").hidden = false; if (!COB.list) cobCargar(); else cobPintar(); }
+  function cobCerrar() { $("#cob").hidden = true; $("#main").hidden = false; if (S.invOn) { S.invOn = false; if (COB.list) cobPintar(); else $("#cob").innerHTML = ""; } }
+  $("#cobb").onclick = function () { S.invOn || $("#cob").hidden ? cobAbrir() : cobCerrar(); };
   function renderLog() {
     pintarUpd();
     var el = $("#log"); if (!el) return;
