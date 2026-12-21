@@ -162,6 +162,7 @@
     '.clh{display:flex;gap:12px;align-items:center;padding:11px 14px;cursor:pointer}.clh:hover{background:#fbf7ef}.clh div{flex:1;min-width:0}.clh small{color:#6a7080}.clh b.m{font-size:16px;white-space:nowrap}' +
     '.cli table{width:100%;border-collapse:collapse;font-size:13px}.cli td{padding:6px 14px;border-top:1px solid #f0ece2}.cli td.r{text-align:right;white-space:nowrap}.cli a{color:#c2410c}' +
     '.clf{display:flex;justify-content:space-between;padding:9px 14px;background:#fbf7ef;font-size:14px}' +
+    '.stp{display:flex;align-items:stretch;gap:0}.stp button{width:42px;font-size:20px;font-weight:700;border:1.5px solid #e3dfd3;background:#fbf7ef;cursor:pointer;color:#1d2330}.stp button:first-child{border-radius:9px 0 0 9px}.stp button:last-child{border-radius:0 9px 9px 0}.stp input{width:56px;text-align:center;border-left:0!important;border-right:0!important;border-radius:0!important;font-weight:700;cursor:default}' +
     'header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#1d2330;color:#fff}' +
     'header b{font-size:16px;margin-right:6px}header b span{color:#fb923c}' +
     'header input,header select{padding:9px 11px;border-radius:9px;border:0;font:inherit;font-size:15px}' +
@@ -758,7 +759,7 @@
       '<label>T\u00edtulo del producto<input id="ti" maxlength="80"></label>' +
       '<label>Categor\u00eda<select id="ca">' + catOptions(cat, L) + "</select></label>" +
       (L === "comic" || L === "cdd" ? '<div><a class="sec" id="pc" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Ver precio en PriceCharting \u2197</a> <span class="hint">se abre en otra pesta\u00f1a</span></div>' : "") +
-      '<div class="row"><label>Precio $<input id="pr" type="number" min="1" step="1" placeholder="a mano"' + (L === "cn" ? ' value="' + precioCn(c[1]) + '"' : "") + '></label><label>Stock<input id="st" type="number" min="1" step="1" value="1"></label></div>' +
+      '<div class="row"><label>Precio $<input id="pr" type="number" min="1" step="1" placeholder="a mano"' + (L === "cn" ? ' value="' + precioCn(c[1]) + '"' : "") + '></label><label>Stock<div class="stp"><button type="button" data-d="-1" title="Una menos">\u2212</button><input id="st" readonly value="1" tabindex="-1"><button type="button" data-d="1" title="Una m\u00e1s">+</button></div></label></div>' +
       '<button class="go" id="add">Cargar nueva</button>' +
       '<div id="out"></div><div id="ex" class="hint">Buscando si ya la ten\u00e9s cargada\u2026</div>' +
       '<div class="log" id="log"></div>';
@@ -809,7 +810,7 @@
       '<label>Categor\u00eda<select id="ca">' + catOptions(cat, c.L) + "</select></label>" +
       '<div class="row"><label>' + (c.L === "mtg" ? "Precio de referencia" : "Precio TCGplayer") + '<select id="pk">' + (keys.length ? keys.map(function (k) { return '<option value="' + esc(k) + '"' + (bp && bp[0] === k ? " selected" : "") + ">" + esc(c.L === "mtg" ? (/^CK /.test(k) ? "Card Kingdom " + k.slice(3) : "TCGplayer " + k) : k) + " \u00b7 US$" + c[5][k] + "</option>"; }).join("") : '<option value="">Sin precio</option>') + "</select></label>" +
       '<label>Precio $<input id="pr" type="number" min="1" step="1"></label></div>' +
-      '<div class="row"><label>Stock<input id="st" type="number" min="1" step="1" value="1"></label><label>&nbsp;<button class="go" id="add">Cargar nueva</button></label></div>' +
+      '<div class="row"><label>Stock<div class="stp"><button type="button" data-d="-1" title="Una menos">\u2212</button><input id="st" readonly value="1" tabindex="-1"><button type="button" data-d="1" title="Una m\u00e1s">+</button></div></label><label>&nbsp;<button class="go" id="add">Cargar nueva</button></label></div>' +
       '<div id="out"></div><div id="ex" class="hint">Buscando si ya la ten\u00e9s cargada\u2026</div>' +
       '<div class="log" id="log"></div>';
     $("#ti").value = titleFor(c, cat);
@@ -1292,6 +1293,11 @@
   function cobAbrir() { S.invOn = false; $("#main").hidden = true; $("#cob").hidden = false; if (!COB.list) cobCargar(); else cobPintar(); }
   function cobCerrar() { $("#cob").hidden = true; $("#main").hidden = false; if (S.invOn) { S.invOn = false; if (COB.list) cobPintar(); else $("#cob").innerHTML = ""; } }
   $("#cobb").onclick = function () { S.invOn || $("#cob").hidden ? cobAbrir() : cobCerrar(); };
+  // stock con flechitas (+ / \u2212): as\u00ed no se confunde con el precio
+  root.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".stp button"); if (!b) return;
+    var i = b.parentNode.querySelector("input"); i.value = Math.max(1, Math.min(99, (parseInt(i.value, 10) || 1) + (+b.dataset.d)));
+  });
   function renderLog() {
     pintarUpd();
     var el = $("#log"); if (!el) return;
