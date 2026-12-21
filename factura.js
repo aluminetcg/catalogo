@@ -217,10 +217,12 @@
   }
 
   function hoyStr(d) { d = d || new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-  function fechaDefault(o) {      // la de la orden si está dentro de los 5 días que acepta ARCA
+  function fechaLim() { return hoyStr(new Date(Date.now() - 5 * 864e5)); }      // ARCA acepta hasta 5 días para atrás
+  function fechaDefault(o) {      // la de la orden; si es más vieja que lo que acepta ARCA, la más vieja posible
     if (o.fechaElegida) return o.fechaElegida;
-    var lim = hoyStr(new Date(Date.now() - 5 * 864e5));
-    return o.fecha && o.fecha >= lim && o.fecha <= hoyStr() ? o.fecha : hoyStr();
+    var lim = fechaLim();
+    if (!o.fecha || o.fecha > hoyStr()) return hoyStr();
+    return o.fecha < lim ? lim : o.fecha;
   }
   function formulario(o, aviso) {
     var docTipo = o.anon ? 99 : o.doc.length === 11 ? 80 : o.doc ? 96 : 99;
@@ -235,7 +237,7 @@
       '<div class="row"><div><label>Cliente</label><input id="nombre" value="' + esc(o.nombre) + '"></div>' +
       '<div style="flex:.5"><label>Documento</label><select id="dt"><option value="96">DNI</option><option value="80">CUIT</option><option value="86">CUIL</option><option value="99">Sin identificar</option></select></div>' +
       '<div style="flex:.6"><label>Número</label><input id="dn" value="' + esc(o.doc) + '"></div></div>' +
-      '<div class="row"><div><label>Domicilio</label><input id="dom" value="' + esc(o.domicilio) + '"></div><div style="flex:.35"><label>Fecha</label><input id="fe" type="date" value="' + esc(fechaDefault(o)) + '"></div><div style="flex:.5"><label>Condición de venta</label><select id="cv">' + ["Otros medios de pago electrónico", "Transferencia Bancaria", "Contado", "Tarjeta de Débito", "Tarjeta de Crédito", "Cuenta Corriente", "Otra"].map(function (v) {
+      '<div class="row"><div><label>Domicilio</label><input id="dom" value="' + esc(o.domicilio) + '"></div><div style="flex:.35"><label>Fecha</label><input id="fe" type="date" min="' + fechaLim() + '" max="' + hoyStr() + '" value="' + esc(fechaDefault(o)) + '">' + (o.fecha && o.fecha < fechaLim() ? '<div class="sub" style="font-size:11px">La orden es del ' + esc(o.fecha.split("-").reverse().join("/")) + ': ARCA acepta hasta 5 días atrás.</div>' : "") + '</div><div style="flex:.5"><label>Condición de venta</label><select id="cv">' + ["Otros medios de pago electrónico", "Transferencia Bancaria", "Contado", "Tarjeta de Débito", "Tarjeta de Crédito", "Cuenta Corriente", "Otra"].map(function (v) {
         return "<option" + (v === o.cond_venta ? " selected" : "") + ">" + v + "</option>"; }).join("") + '</select></div></div>' +
       '<table><thead><tr><th>Producto / Servicio</th><th>Cant.</th><th>Precio unit.</th><th style="text-align:right">Subtotal</th><th></th></tr></thead><tbody>' + filas + "</tbody></table>" +
       '<button id="add" style="margin-top:6px;font-size:13px">+ Agregar línea</button>' +
