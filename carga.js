@@ -255,8 +255,16 @@
   async function loadAll() { for (var i = 0, l = langs(); i < l.length; i++) await loadIndex(l[i]); }
   function setOf(c) { return S.idx[c.L].sets[c[3]][0]; }
   function guessCat(setFull, L) {
-    if (S.catMap[L + "|" + setFull]) return S.catMap[L + "|" + setFull];
-    if (S.catMap[setFull]) return S.catMap[setFull];
+    var rec = S.catMap[L + "|" + setFull] || S.catMap[setFull], adiv = adivinarCat(setFull, L);
+    if (rec && adiv && rec !== adiv) {
+      // lo recordado se descarta si la categor\u00eda tiene palabras que el set no tiene ("Prismatic Evolutions" para "XY - Evolutions")
+      // y la adivinada no: as\u00ed un error de una vez no queda pegado para siempre
+      var tw = words(setName(setFull)), sobra = function (id) { var c = S.cats.filter(function (x) { return x.id == id; })[0]; return !c || words(c.name).some(function (w) { return tw.indexOf(w) < 0 && !/^\d+$/.test(w); }); };
+      if (sobra(rec) && !sobra(adiv)) return adiv;
+    }
+    return rec || adiv;
+  }
+  function adivinarCat(setFull, L) {
     var target = words(setName(setFull)), code = (String(setFull).match(/^([A-Za-z0-9.]+):/) || [])[1];
     var best = null, bestScore = 0;
     S.cats.forEach(function (c) {
