@@ -259,7 +259,7 @@
     if (rec && adiv && rec !== adiv) {
       // lo recordado se descarta si la categor\u00eda tiene palabras que el set no tiene ("Prismatic Evolutions" para "XY - Evolutions")
       // y la adivinada no: as\u00ed un error de una vez no queda pegado para siempre
-      var tw = words(setName(setFull)), sobra = function (id) { var c = S.cats.filter(function (x) { return x.id == id; })[0]; return !c || words(c.name).some(function (w) { return tw.indexOf(w) < 0 && !/^\d+$/.test(w); }); };
+      var tw = words(setName(setFull)), sobra = function (id) { var c = S.cats.filter(function (x) { return x.id == id; })[0]; return !c || words(c.name).some(function (w) { return tw.indexOf(w) < 0 && !/\d/.test(w); }); };
       if (sobra(rec) && !sobra(adiv)) return adiv;
     }
     return rec || adiv;
