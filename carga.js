@@ -265,15 +265,18 @@
     return rec || adiv;
   }
   function adivinarCat(setFull, L) {
-    var target = words(setName(setFull)), code = (String(setFull).match(/^([A-Za-z0-9.]+):/) || [])[1];
+    var raiz = function (ws) { return ws.map(function (w) { return w.length > 3 ? w.replace(/s$/, "") : w; }); };     // "promos" = "promo"
+    var target = raiz(words(setName(setFull))), esPromo = /promo/i.test(setFull), code = (String(setFull).match(/^([A-Za-z0-9.]+):/) || [])[1];
     var best = null, bestScore = 0;
     S.cats.forEach(function (c) {
       if (!c.leaf || !ROOTS[L].test(c.root)) return;
-      var cw = words(c.name), inter = target.filter(function (w) { return cw.indexOf(w) >= 0; }).length;
+      var cw = raiz(words(c.name)), inter = target.filter(function (w) { return cw.indexOf(w) >= 0; }).length;
       var score = inter / Math.max(target.length, cw.length, 1);
       // desempate: "Evolutions" le gana a "Prismatic Evolutions" para "XY - Evolutions" (la categoría no tiene palabras de más)
       if (inter && inter === cw.length) score += 0.25;
       if (code && norm(c.name).split(" ").indexOf(norm(code)) >= 0) score += 0.5;
+      // promos: van a la categor\u00eda de promos, nunca al set base ("SWSH: Sword & Shield Promo Cards" no es "Sword & Shield")
+      if (esPromo) score += /promo/i.test(c.name) ? 0.6 : -0.6;
       if (score > bestScore) { bestScore = score; best = c.id; }
     });
     return bestScore >= 0.5 ? best : "";
