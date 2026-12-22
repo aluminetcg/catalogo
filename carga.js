@@ -965,7 +965,8 @@
   function say(cls, html) { $("#out").innerHTML = '<div class="' + cls + '">' + html + "</div>"; }
   async function crear(c, reemplaza) {
     if (S.busy) return;
-    var cat = $("#ca").value, title = $("#ti").value.trim(), price = Math.round(+$("#pr").value), stock = Math.round(+$("#st").value);
+    // Empretienda no acepta "&" en el t\u00edtulo: "Arceus & Dialga & Palkia" -> "Arceus and Dialga and Palkia"
+    var cat = $("#ca").value, title = $("#ti").value.replace(/\s*&\s*/g, " and ").replace(/\s+/g, " ").trim(), price = Math.round(+$("#pr").value), stock = Math.round(+$("#st").value);
     if (!cat) return say("err", "Eleg\u00ed la categor\u00eda.");
     if (!title) return say("err", "Falta el t\u00edtulo.");
     if (MAN[c.L] && !c[1]) return say("err", "Falta el nombre de la carta.");
