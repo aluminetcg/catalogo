@@ -261,6 +261,8 @@
       // y la adivinada no: as\u00ed un error de una vez no queda pegado para siempre
       var tw = words(setName(setFull)), sobra = function (id) { var c = S.cats.filter(function (x) { return x.id == id; })[0]; return !c || words(c.name).some(function (w) { return tw.indexOf(w) < 0 && !/\d/.test(w); }); };
       if (sobra(rec) && !sobra(adiv)) return adiv;
+      var nom = function (id) { var c = S.cats.filter(function (x) { return x.id == id; })[0]; return c ? c.name : ""; };
+      if (/promo/i.test(setFull) && !/promo/i.test(nom(rec)) && /promo/i.test(nom(adiv))) return adiv;     // promo guardada en el set base
     }
     return rec || adiv;
   }
