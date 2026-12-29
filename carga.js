@@ -967,6 +967,7 @@
     if ($("#nof")) $("#nof").hidden = !!f || !!(cn && S.sel[6]);
     if ($("#rmown")) $("#rmown").hidden = !f;
     if ($("#fotoinfo")) $("#fotoinfo").textContent = f ? "Se va a subir tu foto (" + Math.round(f.size / 1024) + " KB)." : cn ? "" : "o peg\u00e1 (Ctrl+V) / arrastr\u00e1 una imagen ac\u00e1";
+    pintarExtras();
   }
   root.addEventListener("paste", function (e) {
     if (!S.sel || host.hidden) return;
