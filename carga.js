@@ -193,6 +193,8 @@
     '.xi img{width:46px;height:64px;object-fit:cover;border-radius:5px;border:1px solid #ddd;display:block}' +
     '.xi button{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;border:0;background:#1d2330;color:#fff;font-size:12px;line-height:18px;padding:0;cursor:pointer}' +
     '.xs small{color:#6a7080;font-size:12px}.mas{font-size:13px}' +
+    '.xi[draggable=true]{cursor:grab}.xi.arr{opacity:.35}.xi.sob img{outline:2px solid #c2410c;outline-offset:1px}' +
+    '.xi .por{position:absolute;left:0;right:0;bottom:0;background:#c2410c;color:#fff;font-size:9px;font-weight:700;text-align:center;border-radius:0 0 5px 5px;line-height:13px}' +
     'aside label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6a7080;font-weight:600}' +
     'aside input,aside select{padding:9px 10px;border:1.5px solid #e3dfd3;border-radius:9px;font:inherit;font-size:15px;color:#1d2330;width:100%}' +
     '.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}' +
@@ -920,14 +922,37 @@
     files.slice(0, Math.max(0, lugar)).forEach(function (f) { S.extras.push({ f: f, u: URL.createObjectURL(f) }); });
     pintarExtras();
   }
+  // miniaturas: con foto propia, la primera es la portada; se reordenan arrastrando (la que queda primera pasa a ser la portada)
   function pintarExtras() {
     var box = $("#xs"); if (!box) return;
-    var xs = S.extras || [];
-    box.innerHTML = xs.map(function (x, i) {
-      return '<span class="xi"><img src="' + x.u + '" alt=""><button data-xi="' + i + '" title="Sacar esta foto">\u00d7</button></span>';
-    }).join("") + (xs.length ? '<small>' + (xs.length + 1) + " fotos en total</small>" : "");
+    var xs = S.extras || [], conPor = !!(S.own && xs.length);
+    var L = (conPor ? [{ f: S.own, u: S.ownUrl, por: 1 }] : []).concat(xs);
+    box.innerHTML = L.map(function (x, i) {
+      return '<span class="xi" draggable="true" data-pos="' + i + '" title="Arrastr\u00e1 para cambiar el orden"><img src="' + x.u + '" alt="" draggable="false">' +
+        (i === 0 && conPor ? '<span class="por">PORTADA</span>' : '<button data-xi="' + i + '" title="Sacar esta foto">\u00d7</button>') + "</span>";
+    }).join("") + (xs.length ? '<small>' + (xs.length + 1) + " fotos en total" + (conPor ? " \u00b7 arrastr\u00e1 para ordenar" : "") + "</small>" : "");
     box.querySelectorAll("[data-xi]").forEach(function (b) {
-      b.onclick = function () { var x = S.extras.splice(+b.dataset.xi, 1)[0]; if (x) URL.revokeObjectURL(x.u); pintarExtras(); };
+      b.onclick = function () { var x = S.extras.splice(+b.dataset.xi - (conPor ? 1 : 0), 1)[0]; if (x) URL.revokeObjectURL(x.u); pintarExtras(); };
+    });
+    var desde = -1;
+    box.querySelectorAll(".xi").forEach(function (el) {
+      el.addEventListener("dragstart", function (e) { desde = +el.dataset.pos; el.classList.add("arr"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "x"); e.stopPropagation(); });
+      el.addEventListener("dragend", function () { el.classList.remove("arr"); desde = -1; });
+      el.addEventListener("dragover", function (e) { if (desde < 0) return; e.preventDefault(); e.stopPropagation(); el.classList.add("sob"); });
+      el.addEventListener("dragleave", function () { el.classList.remove("sob"); });
+      el.addEventListener("drop", function (e) {
+        if (desde < 0) return; e.preventDefault(); e.stopPropagation();
+        var hasta = +el.dataset.pos; if (hasta === desde) return pintarExtras();
+        var m = L.splice(desde, 1)[0]; L.splice(hasta, 0, m);
+        if (conPor && L[0] !== null && !L[0].por) {            // cambi\u00f3 la portada
+          var nueva = L.shift(); S.ownUrl = null;               // la url vieja de la portada queda en la miniatura
+          var vieja = L.filter(function (x) { return x.por; })[0];
+          if (vieja) vieja.por = 0;
+          setOwn(nueva.f); URL.revokeObjectURL(nueva.u);
+          S.extras = L.map(function (x) { return { f: x.f, u: x.u }; });
+        } else S.extras = L.filter(function (x) { return !x.por; }).map(function (x) { return { f: x.f, u: x.u }; });
+        pintarExtras();
+      });
     });
   }
   function setOwn(f) {
