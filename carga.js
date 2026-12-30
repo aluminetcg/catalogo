@@ -256,6 +256,14 @@
   function searchLangs() { return S.lang === "all" ? ["en", "jp", "cn"] : [S.lang]; }
   async function loadAll() { for (var i = 0, l = langs(); i < l.length; i++) await loadIndex(l[i]); }
   function setOf(c) { return S.idx[c.L].sets[c[3]][0]; }
+  // sets con el nombre de la serie adelante ("Scarlet & Violet 151"): la categor\u00eda de la serie sola ("Scarlet and Violet") no les corresponde
+  var SERIES = ["scarlet violet", "sword shield", "sun moon", "black white", "diamond pearl", "heartgold soulsilver", "mega evolution", "x y"];
+  function soloSerie(setFull, catName) {
+    var tw = words(setName(setFull)), cw = words(catName), j = tw.join(" ");
+    var ser = SERIES.filter(function (x) { return j.indexOf(x + " ") === 0; })[0]; if (!ser) return false;
+    var resto = tw.slice(ser.split(" ").length).filter(function (w) { return ["base", "set", "promo", "promos", "card", "cards"].indexOf(w) < 0; });
+    return resto.length > 0 && !resto.some(function (w) { return cw.indexOf(w) >= 0; });
+  }
   function guessCat(setFull, L) {
     var rec = S.catMap[L + "|" + setFull] || S.catMap[setFull], adiv = adivinarCat(setFull, L);
     if (rec && adiv && rec !== adiv) {
@@ -265,6 +273,7 @@
       if (sobra(rec) && !sobra(adiv)) return adiv;
       var nom = function (id) { var c = S.cats.filter(function (x) { return x.id == id; })[0]; return c ? c.name : ""; };
       if (/promo/i.test(setFull) && !/promo/i.test(nom(rec)) && /promo/i.test(nom(adiv))) return adiv;     // promo guardada en el set base
+      if (soloSerie(setFull, nom(rec)) && !soloSerie(setFull, nom(adiv))) return adiv;                      // "151" guardada como "Scarlet and Violet"
     }
     return rec || adiv;
   }
@@ -281,6 +290,7 @@
       if (code && norm(c.name).split(" ").indexOf(norm(code)) >= 0) score += 0.5;
       // promos: van a la categor\u00eda de promos, nunca al set base ("SWSH: Sword & Shield Promo Cards" no es "Sword & Shield")
       if (esPromo) score += /promo/i.test(c.name) ? 0.6 : -0.6;
+      if (soloSerie(setFull, c.name)) score -= 0.6;
       if (score > bestScore) { bestScore = score; best = c.id; }
     });
     return bestScore >= 0.5 ? best : "";
